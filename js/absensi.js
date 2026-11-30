@@ -1227,6 +1227,8 @@ const absensi = {
         // kehitung sebagai "Hadir Terlambat").
         const shiftCfgForLate = this._shiftTypesConfigFullCache;
         let totalHadirTerlambat = 0;
+        // [TAMBAHAN] Batas Hadir Terlambat per bulan: 1 sesi = 0,5, batas 5 (=10 sesi).
+        const hadirTerlambatPerBulan = {};
         if (shiftCfgForLate) {
             totalTerlambat = 0; // dihitung ULANG di bawah - lihat BUGFIX di atas
             rows.forEach(r => {
@@ -1239,7 +1241,11 @@ const absensi = {
                 ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(field => {
                     if (!r[field]) return;
                     const lbl = getSessionAttendanceLabel(shiftCfgForLate, r.shift, r.date, field, r[field]);
-                    if (lbl && lbl.text === 'Hadir Terlambat') totalHadirTerlambat++;
+                    if (lbl && lbl.text === 'Hadir Terlambat') {
+                        totalHadirTerlambat++;
+                        const blnKey = String(r.date || '').substring(0, 7);
+                        hadirTerlambatPerBulan[blnKey] = (hadirTerlambatPerBulan[blnKey] || 0) + 1;
+                    }
                     // (26 September 2026) Istirahat/Kembali yang SANGAT telat
                     // (label "Terlambat", lihat session-status.js) ikut dihitung
                     // di badge "Terlambat" - sesi Masuk sudah dihitung di atas,
@@ -1283,6 +1289,7 @@ const absensi = {
             <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
             <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
             <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
+            ${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<div style="flex-basis:100%;"><span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span></div>' : ''}
         `;
     },
 
