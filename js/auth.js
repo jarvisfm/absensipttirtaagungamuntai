@@ -951,7 +951,7 @@ table.sub td{padding:0 1mm 0 0}
         // Tampil untuk semua Manajer; aturan yang sama dicek server di _jjmBolehLihat()
         // (Jadwaljagamanajer.gs).
         const navJadwalJagaManajer = document.getElementById('nav-jadwal-jaga-manajer');
-        if (navJadwalJagaManajer) navJadwalJagaManajer.classList.toggle('hidden', !(this.isManajer() && this._isMgrOperasiJaringan()));
+        if (navJadwalJagaManajer) navJadwalJagaManajer.classList.toggle('hidden', !this.isManajer());
 
         this.updateSharedMenuNav();
     },
