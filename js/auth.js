@@ -946,6 +946,12 @@ table.sub td{padding:0 1mm 0 0}
             navTukarJadwal.classList.toggle('hidden', !(isOperatorUser || mgrApprover));
         }
 
+        // Menu "Jadwal Jaga Operator" versi Manajer (BACA SAJA, js/jadwal-jaga-manajer.js).
+        // Tampil untuk semua Manajer; aturan yang sama dicek server di _jjmBolehLihat()
+        // (Jadwaljagamanajer.gs).
+        const navJadwalJagaManajer = document.getElementById('nav-jadwal-jaga-manajer');
+        if (navJadwalJagaManajer) navJadwalJagaManajer.classList.toggle('hidden', !this.isManajer());
+
         this.updateSharedMenuNav();
     },
 
