@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="css/telaah-staf.css">
     <link rel="stylesheet" href="css/kgb.css">
     <link rel="stylesheet" href="css/tukar-jadwal.css">
+    <link rel="stylesheet" href="css/jadwal-jaga-manajer.css">
     <link rel="stylesheet" href="css/page-hero.css">
     <link rel="stylesheet" href="css/menu-modern.css">
     <link rel="stylesheet" href="css/form-modal.css">
@@ -324,6 +325,13 @@
                             <a href="#" class="nav-link">
                                 <i class="fas fa-calendar-week"></i>
                                 <span>Jadwal Jaga</span>
+                            </a>
+                        </li>
+                        <!-- Jadwal Jaga Operator untuk Manajer, BACA SAJA (js/jadwal-jaga-manajer.js) -->
+                        <li class="nav-item hidden" id="nav-jadwal-jaga-manajer" data-page="jadwal-jaga-manajer">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-user-clock"></i>
+                                <span>Jadwal Jaga Operator</span>
                             </a>
                         </li>
                         <li class="nav-item" data-page="izin">
@@ -3567,6 +3575,11 @@
                     <div id="tukar-jadwal-root"></div>
                 </div>
 
+                <!-- Jadwal Jaga Operator untuk Manajer, BACA SAJA (js/jadwal-jaga-manajer.js) -->
+                <div class="page" id="page-jadwal-jaga-manajer">
+                    <div id="jjm-root"></div>
+                </div>
+
                 <!-- Pengajuan KGB (js/kgb.js) -->
                 <div class="page" id="page-kgb">
                     <div id="kgb-root"></div>
@@ -4762,6 +4775,7 @@
     <script src="js/telaah-staf.js"></script>
     <script src="js/kgb.js"></script>
     <script src="js/tukar-jadwal.js"></script>
+    <script src="js/jadwal-jaga-manajer.js"></script>
     <script src="js/paraf.js"></script>
     <script src="js/izin.js"></script>
     <script src="js/cuti.js"></script>
