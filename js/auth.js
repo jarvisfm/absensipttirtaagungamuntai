@@ -942,17 +942,25 @@ table.sub td{padding:0 1mm 0 0}
             const isOperatorUser = sh.startsWith('operator') || sh === 'satpam' || sh === 'trd';
             // Manajer hanya melihat menu ini kalau memang calon approver (Manajer Operasi dan
             // Jaringan, atau manajer yang ditunjuk Asmen unit) - manajer lain (mis. Keuangan) tidak.
-            const mgrApprover = this.isManajer() && this._isTukarJadwalApprover(navTukarJadwal);
-            navTukarJadwal.classList.toggle('hidden', !(isOperatorUser || mgrApprover));
+            // [DIUBAH] Untuk role Manajer, menu ini HANYA untuk Manajer Operasi dan Jaringan.
+            const mgrApprover = this.isManajer() && this._isMgrOperasiJaringan();
+            navTukarJadwal.classList.toggle('hidden', !((isOperatorUser && !this.isManajer()) || mgrApprover));
         }
 
         // Menu "Jadwal Jaga Operator" versi Manajer (BACA SAJA, js/jadwal-jaga-manajer.js).
         // Tampil untuk semua Manajer; aturan yang sama dicek server di _jjmBolehLihat()
         // (Jadwaljagamanajer.gs).
         const navJadwalJagaManajer = document.getElementById('nav-jadwal-jaga-manajer');
-        if (navJadwalJagaManajer) navJadwalJagaManajer.classList.toggle('hidden', !this.isManajer());
+        if (navJadwalJagaManajer) navJadwalJagaManajer.classList.toggle('hidden', !(this.isManajer() && this._isMgrOperasiJaringan()));
 
         this.updateSharedMenuNav();
+    },
+
+    // [TAMBAHAN] Manajer Operasi dan Jaringan (jabatan/bagian memuat OPERASI atau JARINGAN).
+    _isMgrOperasiJaringan() {
+        const u = this.currentUser || {};
+        const t = (String(u.jabatan || '') + ' ' + String(u.bagian || '')).toUpperCase();
+        return t.indexOf('OPERASI') !== -1 || t.indexOf('JARINGAN') !== -1;
     },
 
     // Apakah manajer ini approver Tukar Jadwal Jaga? Jabatan/bagian memuat OPERASI/JARINGAN -> ya
