@@ -35,9 +35,11 @@ const adminSuratTugas = {
     filterStatus: '',
     filterMonth: '', // TAMBAHAN (2 Oktober 2026): format "YYYY-MM" dari <input type="month">, kosong = semua bulan
     filterName: '', // TAMBAHAN (2 Oktober 2026): pencarian nama karyawan, kosong = semua nama
+    selectedIds: {}, // [TAMBAHAN] id pengajuan yang dicentang untuk disetujui sekaligus (hanya yang status Menunggu)
 
     async init() {
         this.filterStatus = '';
+        this.selectedIds = {};
         this.docType = 'surat_tugas';
 
         // TAMBAHAN (2 Oktober 2026): filter Nama - berlaku untuk ketiga jenis
@@ -58,6 +60,7 @@ const adminSuratTugas = {
             docTypeFilter.value = 'surat_tugas';
             docTypeFilter.onchange = (e) => {
                 this.docType = e.target.value;
+                this.selectedIds = {};
                 this.render();
             };
         }
@@ -196,7 +199,7 @@ const adminSuratTugas = {
         if (!thead) return;
         if (this.docType === 'sanggahan_absensi') {
             thead.innerHTML = `<tr>
-                   <th>Karyawan</th>
+                   <th>${this._thSelectAll()}Karyawan</th>
                    <th>Tanggal Absensi</th>
                    <th>Sesi Bermasalah</th>
                    <th>Keterangan</th>
@@ -207,7 +210,7 @@ const adminSuratTugas = {
         } else if (this.docType === 'spk') {
             // PENAMBAHAN (2026-09-09)
             thead.innerHTML = `<tr>
-                   <th>Karyawan</th>
+                   <th>${this._thSelectAll()}Karyawan</th>
                    <th>Tanggal</th>
                    <th>Sesi Digantikan</th>
                    <th>Keterangan</th>
@@ -216,7 +219,7 @@ const adminSuratTugas = {
                </tr>`;
         } else {
             thead.innerHTML = `<tr>
-                   <th>Karyawan</th>
+                   <th>${this._thSelectAll()}Karyawan</th>
                    <th>No. Surat</th>
                    <th>Tujuan</th>
                    <th>Tanggal</th>
@@ -236,6 +239,161 @@ const adminSuratTugas = {
         } else {
             this.renderSuratTugas();
         }
+        this._ensureBulkBar();
+        this._syncSelectionUi();
+    },
+
+    // ---- [TAMBAHAN] Approve SEKALIGUS (kotak centang di samping nama karyawan) ----
+    // Berlaku untuk ketiga jenis dokumen (SPPD / Sanggahan Absensi / SPK) dan hanya
+    // untuk yang berstatus Menunggu. Tiap pengajuan tetap diproses lewat API approve
+    // yang SAMA dengan tombol centang per baris (satu per satu, berurutan), jadi efek
+    // ke Attendance persis sama. Menolak tetap per pengajuan karena butuh catatan.
+    _CHK_STYLE: 'width:18px;height:18px;accent-color:var(--color-success);cursor:pointer;vertical-align:middle;margin:0 10px 0 0;',
+
+    _docLabel() {
+        return this.docType === 'sanggahan_absensi' ? 'Sanggahan Absensi'
+            : this.docType === 'spk' ? 'SPK' : 'Surat Tugas (SPPD)';
+    },
+
+    _esc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
+
+    _thSelectAll() {
+        return `<input type="checkbox" id="st-chk-all" style="${this._CHK_STYLE}" title="Pilih semua yang menunggu" onchange="adminSuratTugas.toggleAll(this.checked)">`;
+    },
+
+    _chkHtml(row) {
+        if ((row.status || 'pending') !== 'pending') return '<span style="display:inline-block;width:28px;"></span>';
+        const id = String(row.id);
+        return `<input type="checkbox" class="st-chk" data-id="${this._esc(id)}" ${this.selectedIds[id] ? 'checked' : ''} style="${this._CHK_STYLE}" title="Pilih untuk disetujui sekaligus" onchange="adminSuratTugas.toggleSel(this.dataset.id, this.checked)">`;
+    },
+
+    _pendingVisible() {
+        return this.getFiltered().filter(r => (r.status || 'pending') === 'pending');
+    },
+
+    _selectedRows() {
+        return this._pendingVisible().filter(r => this.selectedIds[String(r.id)]);
+    },
+
+    toggleSel(id, checked) {
+        if (checked) this.selectedIds[String(id)] = true;
+        else delete this.selectedIds[String(id)];
+        this._syncSelectionUi();
+    },
+
+    toggleAll(checked) {
+        this._pendingVisible().forEach(r => {
+            if (checked) this.selectedIds[String(r.id)] = true;
+            else delete this.selectedIds[String(r.id)];
+        });
+        this._syncSelectionUi();
+    },
+
+    clearSelection() {
+        this.selectedIds = {};
+        this._syncSelectionUi();
+    },
+
+    _ensureBulkBar() {
+        let bar = document.getElementById('st-bulk-bar');
+        if (bar) return bar;
+        const card = document.querySelector('#page-surat-tugas-approval .reports-table-card');
+        if (!card || !card.parentNode) return null;
+        bar = document.createElement('div');
+        bar.id = 'st-bulk-bar';
+        bar.style.cssText = 'display:none;position:sticky;top:8px;z-index:20;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#ECFDF5;border:1px solid #A7F3D0;box-shadow:0 6px 18px rgba(16,185,129,.15);';
+        bar.innerHTML = `
+            <div id="st-bulk-count" style="font-weight:700;color:#065F46;font-size:0.9rem;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" onclick="adminSuratTugas.clearSelection()" style="border:1px solid #D1D5DB;background:#fff;color:#374151;border-radius:10px;padding:8px 14px;font-weight:600;font-family:inherit;cursor:pointer;">Batal pilih</button>
+                <button type="button" onclick="adminSuratTugas.approveSelected()" style="border:0;background:var(--color-success);color:#fff;border-radius:10px;padding:8px 16px;font-weight:700;font-family:inherit;cursor:pointer;"><i class="fas fa-check-double"></i> Setujui terpilih</button>
+            </div>`;
+        card.parentNode.insertBefore(bar, card);
+        return bar;
+    },
+
+    _syncSelectionUi() {
+        const sel = this._selectedRows();
+        const pend = this._pendingVisible();
+        document.querySelectorAll('.st-chk').forEach(el => { el.checked = !!this.selectedIds[el.dataset.id]; });
+        const all = document.getElementById('st-chk-all');
+        if (all) {
+            all.checked = pend.length > 0 && sel.length === pend.length;
+            all.indeterminate = sel.length > 0 && sel.length < pend.length;
+            all.disabled = pend.length === 0;
+        }
+        const bar = this._ensureBulkBar();
+        if (!bar) return;
+        bar.style.display = sel.length ? 'flex' : 'none';
+        const cnt = document.getElementById('st-bulk-count');
+        if (cnt) cnt.innerHTML = `<i class="fas fa-circle-check"></i> ${sel.length} ${this._esc(this._docLabel())} dipilih`;
+    },
+
+    async approveSelected() {
+        const rows = this._selectedRows();
+        if (!rows.length) { toast.error('Belum ada pengajuan yang dipilih'); return; }
+        const type = this.docType;
+        const label = this._docLabel();
+        const nameOf = r => r.userName || r.nama || '-';
+        const names = rows.map(nameOf);
+        const shown = names.slice(0, 6).map(n => this._esc(n)).join(', ') + (names.length > 6 ? ` dan ${names.length - 6} lainnya` : '');
+        const warning = type === 'sanggahan_absensi' ? 'Sesi yang disanggah akan otomatis tercatat "Hadir (Kendala Teknis)" di Attendance.'
+            : type === 'spk' ? 'Sesi yang dipilih akan otomatis tercatat "SPK" di absensi karyawan.'
+            : 'Absensi karyawan untuk seluruh rentang tanggal tiap surat akan otomatis tercatat "Dinas Luar".';
+
+        adminApprovalModal.open({
+            mode: 'approve',
+            title: `Setujui ${rows.length} ${label} sekaligus`,
+            details: [
+                { label: 'Jenis dokumen', value: label },
+                { label: 'Jumlah', value: `${rows.length} pengajuan` },
+                { label: 'Karyawan', value: shown }
+            ],
+            warning: warning,
+            confirmLabel: `Setujui ${rows.length}`,
+            onConfirm: async () => {
+                const user = auth.getCurrentUser();
+                const approver = { name: user?.name || '', nik: user?.nik || '' };
+                const call = (id) => type === 'sanggahan_absensi' ? api.approveSanggahanAbsensi(id, approver)
+                    : type === 'spk' ? api.approveSpk(id, approver)
+                    : api.approveSuratTugas(id, approver);
+                const btn = document.getElementById('ac-btn-confirm');
+                let ok = 0;
+                const gagal = [];
+                for (let i = 0; i < rows.length; i++) {
+                    const r = rows[i];
+                    if (btn) btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Memproses ${i + 1}/${rows.length}...`;
+                    try {
+                        const res = await call(r.id);
+                        if (res && res.success) {
+                            ok++;
+                            delete this.selectedIds[String(r.id)];
+                        } else {
+                            gagal.push(nameOf(r) + (res && res.error ? ` (${res.error})` : ''));
+                        }
+                    } catch (e) {
+                        console.error('Error approve massal:', e);
+                        gagal.push(nameOf(r));
+                    }
+                }
+                if (ok > 0) {
+                    await this.loadData();
+                    this.render();
+                }
+                if (!gagal.length) {
+                    toast.success(`${ok} ${label} disetujui.`);
+                    return true;
+                }
+                if (ok > 0) {
+                    toast.error(`${ok} disetujui, ${gagal.length} gagal: ${gagal.slice(0, 3).join('; ')}. Yang gagal masih tercentang, coba lagi.`);
+                    return true;
+                }
+                toast.error(`Semua gagal disetujui: ${gagal.slice(0, 3).join('; ')}`);
+                return false;
+            }
+        });
     },
 
     // ---- Surat Tugas (SPPD) - tampilan & logic ASLI, tidak diubah ----
@@ -257,7 +415,7 @@ const adminSuratTugas = {
             const needsAction = status === 'pending';
             return `
             <tr>
-                <td>${row.userName || '-'}</td>
+                <td>${this._chkHtml(row)}${row.userName || '-'}</td>
                 <td>${row.nomorSurat || '-'}</td>
                 <td>${row.tujuan || '-'}</td>
                 <td>${this._formatTanggal(row)}</td>
@@ -296,7 +454,7 @@ const adminSuratTugas = {
             <div class="mobile-card" style="margin-bottom:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                     <div>
-                        <div style="font-weight:600;">${row.userName || '-'}</div>
+                        <div style="font-weight:600;">${this._chkHtml(row)}${row.userName || '-'}</div>
                         <div style="font-size:0.8rem;color:var(--text-muted);">${row.nomorSurat || '-'}</div>
                     </div>
                     <span class="status-badge ${status}">${this._statusLabel(status)}</span>
@@ -483,7 +641,7 @@ const adminSuratTugas = {
             const needsAction = status === 'pending';
             return `
             <tr>
-                <td>${row.userName || row.nama || '-'}${this._infoRiwayatHtml(row)}</td>
+                <td>${this._chkHtml(row)}${row.userName || row.nama || '-'}${this._infoRiwayatHtml(row)}</td>
                 <td>${row.date || '-'}</td>
                 <td>${row.sessionLabels || '-'}</td>
                 <td>${this._alasanHtml(row)}${row.keterangan || '-'}</td>
@@ -521,7 +679,7 @@ const adminSuratTugas = {
             <div class="mobile-card" style="margin-bottom:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                     <div>
-                        <div style="font-weight:600;">${row.userName || row.nama || '-'}</div>
+                        <div style="font-weight:600;">${this._chkHtml(row)}${row.userName || row.nama || '-'}</div>
                         <div style="font-size:0.8rem;color:var(--text-muted);">${row.date || '-'}</div>
                         ${this._infoRiwayatHtml(row)}
                     </div>
@@ -634,7 +792,7 @@ const adminSuratTugas = {
             const needsAction = status === 'pending';
             return `
             <tr>
-                <td>${row.userName || '-'}</td>
+                <td>${this._chkHtml(row)}${row.userName || '-'}</td>
                 <td>${row.tanggal || '-'}</td>
                 <td>${row.sesiLabel || '-'}</td>
                 <td>${row.keterangan || '-'}</td>
@@ -672,7 +830,7 @@ const adminSuratTugas = {
             <div class="mobile-card" style="margin-bottom:16px;">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
                     <div>
-                        <div style="font-weight:600;">${row.userName || '-'}</div>
+                        <div style="font-weight:600;">${this._chkHtml(row)}${row.userName || '-'}</div>
                         <div style="font-size:0.8rem;color:var(--text-muted);">${row.tanggal || '-'}</div>
                     </div>
                     <span class="status-badge ${status}">${this._statusLabel(status)}</span>
