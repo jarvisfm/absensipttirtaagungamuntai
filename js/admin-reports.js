@@ -1212,6 +1212,7 @@ const adminReports = {
             // PERSIS, bukan cuma flag lbl.late/lbl.veryLate (keduanya sama-
             // sama true untuk kasus veryLate, padahal labelnya beda).
             let totalHadirTerlambat = 0;
+            const hadirTerlambatPerBulan = {}; // [TAMBAHAN] batas 5/bulan, 1 sesi = 0,5
             if (this.shiftTypesConfigFull) {
                 rows.forEach(r => {
                     const statusLower = String(r.status || '').toLowerCase();
@@ -1219,7 +1220,11 @@ const adminReports = {
                     ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                         if (!r[field]) return;
                         const lbl = getSessionAttendanceLabel(this.shiftTypesConfigFull, r.shift, r.date, field, r[field]);
-                        if (lbl && lbl.text === 'Hadir Terlambat') totalHadirTerlambat++;
+                        if (lbl && lbl.text === 'Hadir Terlambat') {
+                            totalHadirTerlambat++;
+                            const blnKey = String(r.date || '').substring(0, 7);
+                            hadirTerlambatPerBulan[blnKey] = (hadirTerlambatPerBulan[blnKey] || 0) + 1;
+                        }
                     });
                 });
             }
@@ -1257,6 +1262,7 @@ const adminReports = {
                                 <div>
                                     <div style="font-weight:600;font-size:0.95rem;">${emp.name || '-'}</div>
                                     <div style="font-size:0.78rem;color:var(--text-muted);">${emp.department || '-'} — ${emp.bagian || '-'} — ${emp.position || '-'} — ${emp.shift || '-'}</div>
+                                    <div style="margin-top:3px;">${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span>' : ''}</div>
                                 </div>
                             </div>
                             <div style="display:flex;gap:12px;font-size:0.8rem;flex-wrap:wrap;">
@@ -1578,6 +1584,7 @@ const adminReports = {
             // "Hadir Terlambat" per-KEJADIAN - lihat komentar lengkap di
             // versi desktop (renderAttendanceReports) di atas, logikanya sama persis.
             let totalHadirTerlambat = 0;
+            const hadirTerlambatPerBulan = {}; // [TAMBAHAN] batas 5/bulan, 1 sesi = 0,5
             if (this.shiftTypesConfigFull) {
                 rows.forEach(r => {
                     const statusLower = String(r.status || '').toLowerCase();
@@ -1585,7 +1592,11 @@ const adminReports = {
                     ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                         if (!r[field]) return;
                         const lbl = getSessionAttendanceLabel(this.shiftTypesConfigFull, r.shift, r.date, field, r[field]);
-                        if (lbl && lbl.text === 'Hadir Terlambat') totalHadirTerlambat++;
+                        if (lbl && lbl.text === 'Hadir Terlambat') {
+                            totalHadirTerlambat++;
+                            const blnKey = String(r.date || '').substring(0, 7);
+                            hadirTerlambatPerBulan[blnKey] = (hadirTerlambatPerBulan[blnKey] || 0) + 1;
+                        }
                     });
                 });
             }
@@ -1613,6 +1624,7 @@ const adminReports = {
                         <div style="flex:1;min-width:0;">
                             <div style="font-weight:600;font-size:0.95rem;">${emp.name || '-'}</div>
                             <div style="font-size:0.75rem;color:var(--text-muted);">${emp.department || '-'} — ${emp.bagian || '-'} — ${emp.position || '-'}</div>
+                            <div style="margin-top:3px;">${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span>' : ''}</div>
                         </div>
                     </div>
                     <div style="display:flex;gap:8px;font-size:0.75rem;margin-bottom:10px;flex-wrap:wrap;">
