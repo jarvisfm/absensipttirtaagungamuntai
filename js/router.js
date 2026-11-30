@@ -8,7 +8,7 @@ const router = {
     routes: ['dashboard', 'absensi', 'face-recognition', 'izin', 'jurnal', 'cuti', 
          'approval-asmen', 'approval-manajer', 'approval-direktur', 'profile',
          'admin-dashboard', 'employees', 'karyawan', 'attendance-reports', 'jurnal-reports', 
-         'leave-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal'],
+         'leave-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer'],
     
     init() {
         // Handle navigation clicks
@@ -94,6 +94,7 @@ const router = {
             'telaah-staf': 'Telaahan Staf',
             'kgb': 'KGB dan Pangkat',
             'tukar-jadwal': 'Jadwal Jaga',
+            'jadwal-jaga-manajer': 'Jadwal Jaga Operator',
             profile: 'Edit Profil'
         };
         
@@ -250,6 +251,9 @@ const router = {
                 break;
             case 'tukar-jadwal':
                 if (window.initTukarJadwal) window.initTukarJadwal();
+                break;
+            case 'jadwal-jaga-manajer':
+                if (window.initJadwalJagaManajer) window.initJadwalJagaManajer();
                 break;
         }
         
