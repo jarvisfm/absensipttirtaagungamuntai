@@ -11,7 +11,10 @@
 #page-settings .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 #page-settings .st-card { padding: 20px 22px 8px; background: #fff; border: 1px solid rgba(15, 23, 42, .07); border-radius: 20px;
     box-shadow: 0 14px 34px -22px rgba(15, 23, 42, .3); }
-#page-settings .st-card:nth-child(3) { grid-column: 1 / -1; }
+/* Kiri: Absensi lalu Cuti & Jadwal Jaga (di bawahnya); kanan: Lokasi Kantor */
+#page-settings .st-card:nth-child(1) { grid-column: 1; grid-row: 1; }
+#page-settings .st-card:nth-child(3) { grid-column: 1; grid-row: 2; }
+#page-settings .st-card:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
 #page-settings .st-card-head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
 #page-settings .st-card-head h3 { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--text-primary, #0f172a); }
 #page-settings .st-card-head p { margin: 2px 0 0; font-size: .78rem; color: var(--text-muted, #64748b); }
@@ -71,7 +74,9 @@
 
 @media (max-width: 900px) {
     #page-settings .st-grid { grid-template-columns: minmax(0, 1fr); }
-    #page-settings .st-card:nth-child(3) { grid-column: auto; }
+    #page-settings .st-card:nth-child(n) { grid-column: auto; grid-row: auto; }
+    #page-settings .st-card:nth-child(3) { order: 2; }
+    #page-settings .st-card:nth-child(2) { order: 3; }
     #page-settings .st-hero { padding: 16px; }
     #page-settings .st-card { padding: 16px 16px 6px; }
     #page-settings .st-savebar { bottom: 76px; }
