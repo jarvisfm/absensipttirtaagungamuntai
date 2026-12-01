@@ -1,0 +1,39 @@
+/* Sidebar Menu Admin: dikelompokkan per kategori (dropdown) + tampilan minimize yang tetap menampilkan semua menu. */
+.nav-grouped .nav-group { margin-bottom: 4px; list-style: none; }
+.nav-group-head {
+    width: 100%; display: flex; align-items: center; gap: var(--spacing, 12px); padding: 9px var(--spacing-md, 16px);
+    background: transparent; border: 0; border-radius: var(--border-radius, 10px); cursor: pointer; text-align: left;
+    font: inherit; font-size: .72rem; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--text-muted, #94a3b8);
+    transition: background .2s, color .2s;
+}
+.nav-group-head:hover { background: var(--color-gray-100, #f1f5f9); color: var(--text-primary, #0f172a); }
+.nav-group-head > i:first-child { width: 24px; text-align: center; font-size: .95rem; }
+.nav-group-head span { flex: 1; white-space: nowrap; }
+.nav-group-caret { font-size: .65rem; transition: transform .25s; }
+.nav-group.is-closed .nav-group-caret { transform: rotate(-90deg); }
+.nav-group.has-active > .nav-group-head { color: var(--color-primary, #f59e0b); }
+
+.nav-sub { list-style: none; margin: 2px 0 0; padding: 0 0 0 10px; overflow: hidden; max-height: 600px; transition: max-height .3s ease, opacity .2s ease; opacity: 1; }
+.nav-group.is-closed > .nav-sub { max-height: 0; opacity: 0; pointer-events: none; }
+.nav-sub .nav-item { margin-bottom: 2px; }
+
+/* ---- Sidebar diminimize: semua menu tetap kelihatan (ikon saja), kelompok jadi garis pemisah ---- */
+.sidebar.collapsed .sidebar-nav, .sidebar.collapsed nav { overflow-x: hidden; }
+.sidebar.collapsed .nav-list { padding: 0 8px; }
+.sidebar.collapsed .nav-link { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+.sidebar.collapsed .nav-link span { display: none; }
+.sidebar.collapsed .nav-link .nav-pending-badge { position: absolute; top: 6px; right: 10px; margin: 0; }
+.sidebar.collapsed .nav-group.is-closed > .nav-sub { max-height: 600px; opacity: 1; pointer-events: auto; }
+.sidebar.collapsed .nav-sub { padding-left: 0; }
+.sidebar.collapsed .nav-group-head { height: 1px; padding: 0; margin: 8px 12px; background: var(--border-color, #e2e8f0); border-radius: 0; pointer-events: none; }
+.sidebar.collapsed .nav-group-head > * { display: none; }
+
+/* ---- Perbaikan: saat diminimize, teks brand/nama (width:0) tadinya pecah per huruf & membuat header sangat tinggi,
+        sehingga menu terdorong ke bawah / tidak kelihatan. Sekarang disembunyikan dan header/profil disusun vertikal. ---- */
+.sidebar.collapsed .sidebar-brand,
+.sidebar.collapsed .user-info { display: none; }
+.sidebar.collapsed .sidebar-header { flex-direction: column; justify-content: center; gap: 10px; padding: 12px 0; }
+.sidebar.collapsed .sidebar-logo { flex: 0 0 auto; justify-content: center; }
+.sidebar.collapsed .user-profile { flex-direction: column; gap: 10px; }
+.sidebar.collapsed .sidebar-footer { padding: 12px 0; display: flex; justify-content: center; }
+.sidebar.collapsed .btn-logout { margin: 0; }
