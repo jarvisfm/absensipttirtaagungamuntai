@@ -1,0 +1,80 @@
+/* Halaman Settings (Admin) - tampilan modern. Hanya TAMPILAN; semua ID & fungsi tetap. Scope: #page-settings */
+#page-settings .settings-container { max-width: 1100px; margin: 0 auto; padding: 4px 4px 96px; }
+
+#page-settings .st-hero { display: flex; align-items: center; gap: 16px; margin: 0 0 20px; padding: 20px 22px; border-radius: 20px; color: #fff;
+    background: linear-gradient(135deg, #ea580c, #f59e0b); box-shadow: 0 14px 30px -18px rgba(234, 88, 12, .8); }
+#page-settings .st-hero-ic { flex: 0 0 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+    background: rgba(255, 255, 255, .22); border: 1px solid rgba(255, 255, 255, .35); }
+#page-settings .st-hero h2 { margin: 0 0 4px; font-size: 1.25rem; color: #fff; }
+#page-settings .st-hero p { margin: 0; font-size: .85rem; line-height: 1.5; color: rgba(255, 255, 255, .92); }
+
+#page-settings .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+#page-settings .st-card { padding: 20px 22px 8px; background: #fff; border: 1px solid rgba(15, 23, 42, .07); border-radius: 20px;
+    box-shadow: 0 14px 34px -22px rgba(15, 23, 42, .3); }
+#page-settings .st-card:nth-child(3) { grid-column: 1 / -1; }
+#page-settings .st-card-head { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color, #e2e8f0); }
+#page-settings .st-card-head h3 { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--text-primary, #0f172a); }
+#page-settings .st-card-head p { margin: 2px 0 0; font-size: .78rem; color: var(--text-muted, #64748b); }
+#page-settings .st-ic { flex: 0 0 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+#page-settings .st-ic-blue   { background: #e0f2fe; color: #0369a1; }
+#page-settings .st-ic-green  { background: #dcfce7; color: #15803d; }
+#page-settings .st-ic-orange { background: #ffedd5; color: #c2410c; }
+
+#page-settings .setting-item { gap: 16px; padding: 16px 0; }
+#page-settings .setting-name { font-size: .92rem; font-weight: 600; }
+#page-settings .setting-desc { font-size: .78rem; line-height: 1.5; margin-top: 2px; }
+#page-settings .setting-control { flex: 0 0 auto; }
+
+/* Satuan "meter" di samping kolom radius */
+#page-settings .st-unit { display: inline-flex; align-items: center; gap: 8px; }
+#page-settings .st-unit input[type="number"] { width: 92px; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 600; text-align: center; }
+#page-settings .st-unit span { font-size: .8rem; font-weight: 600; color: var(--text-muted, #64748b); }
+
+/* Pilihan Mode Deteksi Wajah (kartu pilih) */
+#page-settings .st-sub { margin: 0 0 4px; padding: 14px; border: 1px dashed #cbd5e1 !important; border-radius: 14px; background: #f8fafc; }
+#page-settings .st-choice { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; padding: 12px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; background: #fff; transition: border-color .2s, background .2s, box-shadow .2s; }
+#page-settings .st-choice:hover { border-color: #fdba74; }
+#page-settings .st-choice input { margin-top: 4px; accent-color: #ea580c; }
+#page-settings .st-choice:has(input:checked) { border-color: #ea580c; background: #fff7ed; box-shadow: 0 6px 16px -10px rgba(234, 88, 12, .7); }
+#page-settings .st-choice-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#page-settings .st-choice-title { font-size: .88rem; font-weight: 700; color: var(--text-primary, #0f172a); }
+#page-settings .st-choice-title i { color: #ea580c; margin-right: 4px; }
+#page-settings .st-choice-title em { font-style: normal; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: .65rem; font-weight: 700; background: #e0f2fe; color: #0369a1; }
+#page-settings .st-choice-title em.st-safe { background: #dcfce7; color: #15803d; }
+#page-settings .st-choice-desc { font-size: .76rem; line-height: 1.5; color: var(--text-muted, #64748b); }
+
+/* Daftar lokasi kantor */
+#page-settings .st-loc-list { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+#page-settings .st-loc-row { padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; }
+#page-settings .st-loc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+#page-settings .st-loc-badge { font-size: .78rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 999px; }
+#page-settings .st-loc-actions { display: inline-flex; gap: 8px; }
+#page-settings .st-btn { border: 0; border-radius: 10px; padding: 8px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+#page-settings .st-btn-detect { background: #fff; color: #0369a1; border: 1px solid #bae6fd; }
+#page-settings .st-btn-detect:hover { background: #e0f2fe; }
+#page-settings .st-btn-del { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+#page-settings .st-loc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#page-settings .st-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#page-settings .st-f-wide { grid-column: 1 / -1; }
+#page-settings .st-f span { font-size: .72rem; font-weight: 600; color: var(--text-muted, #64748b); }
+#page-settings .st-f input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: .85rem; background: #fff; }
+#page-settings .st-f input:focus, #page-settings .st-unit input:focus { outline: 2px solid rgba(234, 88, 12, .35); border-color: #ea580c; }
+#page-settings .st-add-btn { align-self: flex-start; background: transparent; color: #ea580c; border: 1.5px dashed #fdba74; padding: 9px 16px; border-radius: 12px; font-size: .82rem; font-weight: 600; cursor: pointer; }
+#page-settings .st-add-btn:hover { background: #fff7ed; }
+
+/* Bar simpan: menempel di bawah supaya tombol selalu terlihat */
+#page-settings .st-savebar { position: sticky; bottom: 12px; z-index: 5; margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 16px; background: rgba(255, 255, 255, .92); border: 1px solid rgba(15, 23, 42, .08); box-shadow: 0 12px 30px -14px rgba(15, 23, 42, .35);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#page-settings .st-savebar span { font-size: .8rem; color: var(--text-muted, #64748b); }
+#page-settings .st-savebar .btn-primary { padding: 10px 22px; border-radius: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 900px) {
+    #page-settings .st-grid { grid-template-columns: minmax(0, 1fr); }
+    #page-settings .st-card:nth-child(3) { grid-column: auto; }
+    #page-settings .st-hero { padding: 16px; }
+    #page-settings .st-card { padding: 16px 16px 6px; }
+    #page-settings .st-savebar { bottom: 76px; }
+    #page-settings .st-savebar .btn-primary { width: 100%; justify-content: center; }
+}
+#page-settings .system-settings { padding: 0; }
