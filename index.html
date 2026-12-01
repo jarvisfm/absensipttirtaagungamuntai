@@ -48,6 +48,7 @@
     <link rel="stylesheet" href="css/absensi-modern.css">
     <link rel="stylesheet" href="css/transitions.css">
     <link rel="stylesheet" href="css/sidebar-groups.css">
+    <link rel="stylesheet" href="css/settings-modern.css">
     <style id="admin-jenis-style">
         /* Dashboard Admin: komposisi jenis karyawan (Tetap / Kontrak / Outsourcing) */
         .aj-card { background: var(--bg-secondary); border-radius: var(--border-radius-lg); padding: 20px 22px; box-shadow: var(--shadow); margin-bottom: var(--spacing-lg); }
@@ -3606,74 +3607,80 @@
                 <!-- Settings Page -->
                 <div class="page" id="page-settings">
                     <div class="settings-container">
-                        <div class="settings-header">
-                            <h2>Pengaturan Aplikasi</h2>
-                            <p>Konfigurasi perusahaan dan pengaturan sistem</p>
+                        <div class="settings-header st-hero">
+                            <span class="st-hero-ic"><i class="fas fa-sliders"></i></span>
+                            <div>
+                                <h2>Pengaturan Aplikasi</h2>
+                                <p>Atur cara kerja absensi, lokasi kantor, serta cuti dan jadwal jaga. Ubah lalu tekan <b>Simpan Pengaturan</b>.</p>
+                            </div>
                         </div>
-                        <div class="settings-grid">
-                            <div class="settings-card">
-                                <div class="card-header">
-                                    <h3>Pengaturan Sistem</h3>
-                                </div>
+                        <div class="settings-grid st-grid">
+
+                            <!-- ===== 1. ABSENSI ===== -->
+                            <section class="settings-card st-card">
+                                <div class="st-card-head"><span class="st-ic st-ic-blue"><i class="fas fa-camera"></i></span>
+                                    <div><h3>Absensi</h3><p>Verifikasi saat karyawan absen</p></div></div>
                                 <div class="system-settings">
                                     <div class="setting-item">
-                                        <div class="setting-info"><span class="setting-name">Face
-                                                Recognition</span><span class="setting-desc">Wajib verifikasi wajah saat
-                                                absensi</span></div>
-                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox"
-                                                    id="setting-face-recognition" checked><span
-                                                    class="toggle-slider"></span></label></div>
+                                        <div class="setting-info"><span class="setting-name">Face Recognition</span><span class="setting-desc">Wajib verifikasi wajah saat absensi</span></div>
+                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox" id="setting-face-recognition" checked><span class="toggle-slider"></span></label></div>
                                     </div>
-                                    <!-- Sub-opsi Face Recognition (hanya tampil saat toggle ON).
-                                         Keduanya sama-sama mencocokkan wajah dengan FOTO PROFIL;
+                                    <!-- Sub-opsi Face Recognition (hanya tampil saat toggle ON). Keduanya mencocokkan wajah dengan FOTO PROFIL;
                                          bedanya hanya ada/tidaknya liveness (kedip mata) saat absen. -->
-                                    <div class="setting-item" id="face-recognition-mode-wrap" style="flex-direction:column;align-items:flex-start;gap:10px;">
+                                    <div class="setting-item st-sub" id="face-recognition-mode-wrap" style="flex-direction:column;align-items:stretch;gap:10px;">
                                         <div class="setting-info"><span class="setting-name">Mode Deteksi Wajah</span><span class="setting-desc">Pilih cara verifikasi wajah dengan foto profil saat absensi</span></div>
-                                        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
-                                            <input type="radio" name="face-recognition-mode" id="setting-face-mode-static" value="static" style="margin-top:3px;">
-                                            <span><span class="setting-name" style="margin-bottom:0;">Deteksi Profil dengan Wajah Statis</span><span class="setting-desc">Wajah di kamera dicocokkan dengan foto profil tanpa perlu berkedip (lebih cepat, tanpa liveness).</span></span>
+                                        <label class="st-choice">
+                                            <input type="radio" name="face-recognition-mode" id="setting-face-mode-static" value="static">
+                                            <span class="st-choice-body"><span class="st-choice-title"><i class="fas fa-image"></i> Wajah Statis <em>Lebih cepat</em></span><span class="st-choice-desc">Wajah di kamera dicocokkan dengan foto profil tanpa perlu berkedip (lebih cepat, tanpa liveness).</span></span>
                                         </label>
-                                        <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;width:100%;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
-                                            <input type="radio" name="face-recognition-mode" id="setting-face-mode-video" value="video" checked style="margin-top:3px;">
-                                            <span><span class="setting-name" style="margin-bottom:0;">Deteksi Profil dengan Video Recognition</span><span class="setting-desc">Wajah dicocokkan dengan foto profil dan wajib berkedip (liveness) agar foto/layar tidak bisa dipakai menipu.</span></span>
+                                        <label class="st-choice">
+                                            <input type="radio" name="face-recognition-mode" id="setting-face-mode-video" value="video" checked>
+                                            <span class="st-choice-body"><span class="st-choice-title"><i class="fas fa-video"></i> Video Recognition <em class="st-safe">Lebih aman</em></span><span class="st-choice-desc">Wajah dicocokkan dengan foto profil dan wajib berkedip (liveness) agar foto/layar tidak bisa dipakai menipu.</span></span>
                                         </label>
                                     </div>
                                     <div class="setting-item">
-                                        <div class="setting-info"><span class="setting-name">Location
-                                                Tracking</span><span class="setting-desc">Wajib deteksi lokasi saat
-                                                absensi</span></div>
-                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox"
-                                                    id="setting-location-tracking" checked><span
-                                                    class="toggle-slider"></span></label></div>
+                                        <div class="setting-info"><span class="setting-name">Location Tracking</span><span class="setting-desc">Wajib deteksi lokasi saat absensi</span></div>
+                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox" id="setting-location-tracking" checked><span class="toggle-slider"></span></label></div>
                                     </div>
+                                </div>
+                            </section>
+
+                            <!-- ===== 2. LOKASI KANTOR ===== -->
+                            <section class="settings-card st-card">
+                                <div class="st-card-head"><span class="st-ic st-ic-green"><i class="fas fa-location-dot"></i></span>
+                                    <div><h3>Lokasi Kantor</h3><p>Pusat dan batas jarak absen</p></div></div>
+                                <div class="system-settings">
+                                    <div class="setting-item">
+                                        <div class="setting-info"><span class="setting-name">Radius Absensi</span><span class="setting-desc">Jarak maksimal dari kantor yang diizinkan untuk absen</span></div>
+                                        <div class="setting-control st-unit"><input type="number" id="setting-location-radius" value="100" min="10" max="5000"><span>meter</span></div>
+                                    </div>
+                                    <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:12px;">
+                                        <div class="setting-info"><span class="setting-name">Koordinat Kantor</span><span class="setting-desc">Lokasi kantor (bisa lebih dari satu, mis. Kantor Pusat + Unit SPAM) sebagai pusat radius absensi</span></div>
+                                        <div id="office-locations-list" class="st-loc-list"></div>
+                                        <button type="button" class="st-add-btn" onclick="settings.addOfficeLocationRow()"><i class="fas fa-plus"></i> Tambah Lokasi</button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- ===== 3. CUTI & JADWAL ===== -->
+                            <section class="settings-card st-card">
+                                <div class="st-card-head"><span class="st-ic st-ic-orange"><i class="fas fa-calendar-check"></i></span>
+                                    <div><h3>Cuti & Jadwal Jaga</h3><p>Aturan pengajuan cuti dan penguncian jadwal</p></div></div>
+                                <div class="system-settings">
                                     <div class="setting-item">
                                         <div class="setting-info"><span class="setting-name">Cuti Tahunan</span><span class="setting-desc">ON: karyawan bisa mengajukan Cuti Tahunan. OFF: Cuti Tahunan tidak bisa dipilih di form pengajuan cuti (jenis cuti lain tetap bisa)</span></div>
-                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox"
-                                                    id="setting-cuti-tahunan" checked><span
-                                                    class="toggle-slider"></span></label></div>
+                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox" id="setting-cuti-tahunan" checked><span class="toggle-slider"></span></label></div>
                                     </div>
                                     <div class="setting-item">
                                         <div class="setting-info"><span class="setting-name">Kunci Jadwal Jaga Operator</span><span class="setting-desc">ON: tabel Jadwal Jaga Operator dikunci, tidak bisa diedit oleh user yang diberi menu ini (tombol &amp; filter tetap bisa dipakai). OFF: user bisa mengedit. Admin selalu bisa mengedit.</span></div>
-                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox"
-                                                    id="setting-jjo-lock"><span
-                                                    class="toggle-slider"></span></label></div>
-                                    </div>
-                                    <div class="setting-item">
-                                        <div class="setting-info"><span class="setting-name">Radius Absensi</span><span class="setting-desc">Jarak maksimal dari kantor yang diizinkan untuk absen (meter)</span></div>
-                                        <div class="setting-control"><input type="number" id="setting-location-radius" value="100" min="10" max="5000" style="width:80px;"></div>
-                                    </div>
-                                    <div class="setting-item" style="flex-direction:column;align-items:flex-start;gap:12px;">
-                                        <div class="setting-info"><span class="setting-name">Koordinat Kantor</span><span class="setting-desc">Lokasi kantor (bisa lebih dari satu, mis. Kantor Pusat + Unit SPAM) sebagai pusat radius absensi</span></div>
-                                        <div id="office-locations-list" style="width:100%;display:flex;flex-direction:column;gap:10px;"></div>
-                                        <button type="button" onclick="settings.addOfficeLocationRow()" style="background:none;color:var(--color-primary);border:1px dashed var(--color-primary);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:0.82rem;">
-                                            <i class="fas fa-plus"></i> Tambah Lokasi
-                                        </button>
+                                        <div class="setting-control"><label class="toggle-switch"><input type="checkbox" id="setting-jjo-lock"><span class="toggle-slider"></span></label></div>
                                     </div>
                                 </div>
-                                <div class="form-actions" style="margin-top: var(--spacing-md);"><button type="button"
-                                        class="btn-primary btn-sm" id="btn-save-system"><i
-                                            class="fas fa-save"></i><span>Simpan Pengaturan</span></button></div>
-                            </div>
+                            </section>
+                        </div>
+                        <div class="st-savebar">
+                            <span><i class="fas fa-circle-info"></i> Perubahan baru berlaku setelah disimpan.</span>
+                            <button type="button" class="btn-primary" id="btn-save-system"><i class="fas fa-save"></i><span>Simpan Pengaturan</span></button>
                         </div>
                     </div>
                 </div>
