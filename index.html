@@ -47,6 +47,7 @@
     <link rel="stylesheet" href="css/dashboard-modern.css">
     <link rel="stylesheet" href="css/absensi-modern.css">
     <link rel="stylesheet" href="css/transitions.css">
+    <link rel="stylesheet" href="css/sidebar-groups.css">
     <style id="admin-jenis-style">
         /* Dashboard Admin: komposisi jenis karyawan (Tetap / Kontrak / Outsourcing) */
         .aj-card { background: var(--bg-secondary); border-radius: var(--border-radius-lg); padding: 20px 22px; box-shadow: var(--shadow); margin-bottom: var(--spacing-lg); }
@@ -438,108 +439,120 @@
             <nav class="sidebar-nav admin-menu hidden" id="admin-menu-nav">
                 <div class="nav-section">
                     <span class="nav-label">Menu Admin</span>
-                    <ul class="nav-list">
-                        <li class="nav-item active" data-page="admin-dashboard">
+                    <ul class="nav-list nav-grouped" id="admin-nav-list">
+                        <!-- [DIRAPIKAN] Menu Admin dikelompokkan per kategori (dropdown) - diatur js/sidebar-groups.js.
+                             Item/data-page/id TIDAK diubah, hanya urutan & pembungkusnya. -->
+                        <li class="nav-group" data-group="data">
+                            <button type="button" class="nav-group-head" aria-expanded="true" title="Data & Rekap">
+                                <i class="fas fa-table-columns"></i><span>Data & Rekap</span><i class="fas fa-chevron-down nav-group-caret"></i>
+                            </button>
+                            <ul class="nav-sub">
+                                <li class="nav-item active" data-page="admin-dashboard">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-chart-pie"></i>
                                 <span>Dashboard Admin</span>
                             </a>
                         </li>
-                        <li class="nav-item" data-page="karyawan">
+                                <li class="nav-item" data-page="karyawan">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-id-card"></i>
                                 <span>Data Karyawan</span>
                             </a>
                         </li>
-                        <li class="nav-item" data-page="mutasi">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-right-left"></i>
-                                <span>Mutasi</span>
-                            </a>
-                        </li>
-                        <li class="nav-item" data-page="slip-gaji">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-file-invoice-dollar"></i>
-                                <span>Slip Gaji</span>
-                            </a>
-                        </li>
-                        <li class="nav-item" data-page="permintaan-barang">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-box-open"></i>
-                                <span>Permintaan Barang</span>
-                            </a>
-                        </li>
-                        <li class="nav-item" data-page="telaah-staf">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-file-signature"></i>
-                                <span>Telaahan Staf</span>
-                            </a>
-                        </li>
-                        <li class="nav-item" data-page="kgb">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-money-bill-trend-up"></i>
-                                <span>KGB dan Pangkat</span>
-                            </a>
-                        </li>
-                        <!-- Tukar Jadwal Jaga (petugas operator & manajer; js/tukar-jadwal.js) -->
-                        <li class="nav-item" id="nav-tukar-jadwal-admin" data-page="tukar-jadwal">
-                            <a href="#" class="nav-link">
-                                <i class="fas fa-calendar-week"></i>
-                                <span>Jadwal Jaga</span>
-                            </a>
-                        </li>
-                        <li class="nav-item" data-page="attendance-reports">
+                                <li class="nav-item" data-page="attendance-reports">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-clipboard-list"></i>
                                 <span>Rekap Absensi</span>
                             </a>
                         </li>
-                        
-                        <li class="nav-item" data-page="leave-reports">
+                                <li class="nav-item" data-page="leave-reports">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-umbrella-beach"></i>
                                 <span>Rekap Cuti & Izin</span>
                             </a>
                         </li>
-                        <li class="nav-item" data-page="surat-tugas-approval">
+                            </ul>
+                        </li>
+                        <li class="nav-group" data-group="approval">
+                            <button type="button" class="nav-group-head" aria-expanded="true" title="Persetujuan">
+                                <i class="fas fa-circle-check"></i><span>Persetujuan</span><i class="fas fa-chevron-down nav-group-caret"></i>
+                            </button>
+                            <ul class="nav-sub">
+                                <li class="nav-item" data-page="surat-tugas-approval">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-suitcase"></i>
                                 <span>Approval Surat Tugas</span>
                             </a>
                         </li>
-                        <!-- TAMBAHAN: "Approval Direktur" versi Menu Admin.
-                             Item ASLI (id="nav-approval-direktur") ada di
-                             <nav id="employee-menu"> ("Menu Utama"), yang
-                             SELURUHNYA disembunyikan (class "hidden" di
-                             <nav>-nya sendiri) setiap admin TIDAK sedang di
-                             Mode Karyawan - jadi item aslinya tidak pernah
-                             kelihatan buat admin yang jabatan aslinya BUKAN
-                             Direktur (mis. M. Azemi, Asmen), padahal
-                             updateApprovalNav() di auth.js sudah bilang
-                             menu ini seharusnya muncul untuk isAdmin().
-                             Item ini data-page-nya SAMA ("approval-direktur")
-                             jadi diarahkan router.js ke halaman yang sama
-                             persis, tanpa mengubah kode approval yang sudah
-                             ada. Tidak perlu class "hidden" di sini - <ul>
-                             ini sendiri cuma pernah dirender saat role
-                             admin (lihat showApp() di auth.js). -->
-                        <li class="nav-item" data-page="approval-direktur">
+                                <li class="nav-item" data-page="approval-direktur">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-stamp"></i>
                                 <span>Approval Direktur</span>
                             </a>
                         </li>
-                        <li class="nav-item" data-page="shift-schedule">
+                            </ul>
+                        </li>
+                        <li class="nav-group" data-group="admin">
+                            <button type="button" class="nav-group-head" aria-expanded="true" title="Administrasi">
+                                <i class="fas fa-folder-open"></i><span>Administrasi</span><i class="fas fa-chevron-down nav-group-caret"></i>
+                            </button>
+                            <ul class="nav-sub">
+                                <li class="nav-item" data-page="mutasi">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-right-left"></i>
+                                <span>Mutasi</span>
+                            </a>
+                        </li>
+                                <li class="nav-item" data-page="slip-gaji">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-file-invoice-dollar"></i>
+                                <span>Slip Gaji</span>
+                            </a>
+                        </li>
+                                <li class="nav-item" data-page="kgb">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-money-bill-trend-up"></i>
+                                <span>KGB dan Pangkat</span>
+                            </a>
+                        </li>
+                                <li class="nav-item" data-page="permintaan-barang">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-box-open"></i>
+                                <span>Permintaan Barang</span>
+                            </a>
+                        </li>
+                                <li class="nav-item" data-page="telaah-staf">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-file-signature"></i>
+                                <span>Telaahan Staf</span>
+                            </a>
+                        </li>
+                            </ul>
+                        </li>
+                        <li class="nav-group" data-group="jadwal">
+                            <button type="button" class="nav-group-head" aria-expanded="true" title="Jadwal">
+                                <i class="fas fa-calendar-days"></i><span>Jadwal</span><i class="fas fa-chevron-down nav-group-caret"></i>
+                            </button>
+                            <ul class="nav-sub">
+                                <li class="nav-item" id="nav-tukar-jadwal-admin" data-page="tukar-jadwal">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-calendar-week"></i>
+                                <span>Jadwal Jaga</span>
+                            </a>
+                        </li>
+                                <li class="nav-item" data-page="shift-schedule">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-calendar-alt"></i>
                                 <span>Jadwal Shift</span>
                             </a>
                         </li>
-                        <li class="nav-item" data-page="jadwal-jaga-operator">
+                                <li class="nav-item" data-page="jadwal-jaga-operator">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-user-clock"></i>
                                 <span>Jadwal Jaga Operator</span>
                             </a>
+                        </li>
+                            </ul>
                         </li>
                         <li class="nav-item" data-page="settings">
                             <a href="#" class="nav-link">
@@ -4798,6 +4811,7 @@
     <script src="js/jadwal-jaga-operator.js"></script>
     <script src="js/settings.js"></script>
     <script src="js/mobile.js"></script>
+    <script src="js/sidebar-groups.js"></script>
     <script src="js/admin-switch.js"></script>
 
     <!-- Modal Preview Dokumen (Ijazah/Transkrip Nilai) - tab Pendidikan di Edit Profil -->
