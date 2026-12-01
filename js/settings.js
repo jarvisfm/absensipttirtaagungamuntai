@@ -199,26 +199,22 @@ const settings = {
         }
 
         container.innerHTML = this.officeLocations.map((loc, idx) => `
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
-                <div style="flex:1;min-width:130px;">
-                    <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">Nama Lokasi</label>
-                    <input type="text" class="office-loc-nama" data-idx="${idx}" value="${loc.nama || ''}" placeholder="Kantor Pusat / Unit SPAM A" style="width:100%;">
+            <div class="st-loc-row">
+                <div class="st-loc-top">
+                    <span class="st-loc-badge"><i class="fas fa-building"></i> Lokasi ${idx + 1}</span>
+                    <span class="st-loc-actions">
+                        <button type="button" class="st-btn st-btn-detect" onclick="settings.detectLocationForRow(${idx})"><i class="fas fa-crosshairs"></i> Deteksi Lokasi Saya</button>
+                        ${this.officeLocations.length > 1 ? `<button type="button" class="st-btn st-btn-del" title="Hapus lokasi" onclick="settings.removeOfficeLocationRow(${idx})"><i class="fas fa-trash"></i></button>` : ''}
+                    </span>
                 </div>
-                <div style="flex:1;min-width:120px;">
-                    <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">Latitude</label>
-                    <input type="text" class="office-loc-lat" data-idx="${idx}" value="${loc.lat || ''}" placeholder="-2.417000" style="width:100%;">
+                <div class="st-loc-fields">
+                    <label class="st-f st-f-wide"><span>Nama Lokasi</span>
+                        <input type="text" class="office-loc-nama" data-idx="${idx}" value="${loc.nama || ''}" placeholder="Kantor Pusat / Unit SPAM A"></label>
+                    <label class="st-f"><span>Latitude</span>
+                        <input type="text" class="office-loc-lat" data-idx="${idx}" value="${loc.lat || ''}" placeholder="-2.417000"></label>
+                    <label class="st-f"><span>Longitude</span>
+                        <input type="text" class="office-loc-lng" data-idx="${idx}" value="${loc.lng || ''}" placeholder="115.216000"></label>
                 </div>
-                <div style="flex:1;min-width:120px;">
-                    <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:4px;">Longitude</label>
-                    <input type="text" class="office-loc-lng" data-idx="${idx}" value="${loc.lng || ''}" placeholder="115.216000" style="width:100%;">
-                </div>
-                <button type="button" onclick="settings.detectLocationForRow(${idx})" style="background:var(--color-primary);color:#fff;border:none;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:0.8rem;white-space:nowrap;">
-                    <i class="fas fa-crosshairs"></i> Deteksi
-                </button>
-                ${this.officeLocations.length > 1 ? `
-                <button type="button" onclick="settings.removeOfficeLocationRow(${idx})" style="background:#EF4444;color:#fff;border:none;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:0.8rem;">
-                    <i class="fas fa-trash"></i>
-                </button>` : ''}
             </div>
         `).join('');
     },
