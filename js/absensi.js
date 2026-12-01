@@ -659,7 +659,7 @@ const absensi = {
         }
 
         if (!this.accessInfo || !this.accessInfo.canAccess) {
-            nameEl.textContent = 'Libur';
+            nameEl.textContent = this._isTidakTerjadwal() ? 'Tidak Terjadwal' : 'Libur';
             timeEl.textContent = (this.accessInfo && this.accessInfo.message) || 'Tidak ada jadwal hari ini';
             return;
         }
@@ -672,6 +672,15 @@ const absensi = {
         const masuk  = sessions.find(s => s.field === 'clockIn');
         const pulang = sessions.find(s => s.field === 'clockOut');
         timeEl.textContent = (masuk && pulang) ? `${masuk.time} - ${pulang.time}` : '-';
+    },
+
+    // [TAMBAHAN] Operator/SATPAM/TRD yang BELUM TERJADWAL (jadwal jaga bulan ini belum diatur, atau namanya
+    // tidak ada di jadwal hari ini). Dipakai supaya tampilannya "Tidak Terjadwal", bukan "Libur".
+    // Shift Reguler dkk (libur mingguan / tanggal merah) TIDAK kena - tetap "Libur"/"Hari Libur".
+    _isTidakTerjadwal() {
+        const a = this.accessInfo;
+        if (!a || a.canAccess || a.holiday) return false;
+        return /belum diatur admin|tidak terjadwal jaga/i.test(String(a.message || ''));
     },
 
     // [TAMBAHAN] Nama Jenis Jadwal untuk TAMPILAN ke karyawan: buang keterangan
@@ -2592,7 +2601,7 @@ const absensi = {
         if (statusRing) {
             statusRing.className = 'status-ring';
             const states = {
-                libur:      { cls: 'waiting',   text: 'Hari Libur',       sub: (this.accessInfo && this.accessInfo.message) || 'Tidak ada jadwal kerja hari ini' },
+                libur:      { cls: 'waiting',   text: this._isTidakTerjadwal() ? 'Tidak Terjadwal' : 'Hari Libur',       sub: (this.accessInfo && this.accessInfo.message) || 'Tidak ada jadwal kerja hari ini' },
                 waiting:    portalMasukBelumBuka
                     ? { cls: 'waiting', text: 'Menunggu Jam Masuk', sub: `Absen baru bisa dimulai pukul ${sesiMasukUntukStatus.opensAt}` }
                     : { cls: 'waiting', text: 'Siap Absen Masuk', sub: 'Tekan tombol di bawah untuk absen' },
@@ -2721,12 +2730,12 @@ const absensi = {
                     holidayBadge.style.background = '#FFFBEB';
                     holidayBadge.style.borderColor = '#FDE68A';
                     holidayBadge.style.color = '#92400E';
-                    if (titleEl) titleEl.textContent = 'Hari ini libur:';
+                    if (titleEl) titleEl.textContent = this._isTidakTerjadwal() ? 'Anda tidak terjadwal hari ini' : 'Hari ini libur:';
                     // Ambil nama hari dari pesan backend, mis. "Hari ini libur
                     // (Sabtu)" -> "Sabtu" - lihat dayGroup.label di
                     // getShiftTypesConfig() (Setting.gs).
                     const match = /\(([^)]+)\)/.exec(this.accessInfo.message || '');
-                    if (nameEl) nameEl.textContent = match ? match[1] : '';
+                    if (nameEl) nameEl.textContent = (this._isTidakTerjadwal() || !match) ? '' : match[1];
                 }
             } else {
                 holidayBadge.style.display = 'none';
@@ -2751,7 +2760,7 @@ const absensi = {
                     const strongEl = sanggahanBtn.querySelector('strong');
                     if (strongEl) strongEl.appendChild(liburBadge);
                 }
-                liburBadge.textContent = 'Libur - tidak bisa mengajukan';
+                liburBadge.textContent = this._isTidakTerjadwal() ? 'Tidak terjadwal - tidak bisa mengajukan' : 'Libur - tidak bisa mengajukan';
             } else if (liburBadge) {
                 liburBadge.remove();
             }
