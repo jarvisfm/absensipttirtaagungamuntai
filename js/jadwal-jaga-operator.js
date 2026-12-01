@@ -1202,7 +1202,7 @@ const jadwalJagaOperator = {
             el.id = 'jjo-reminder-admin';
             el.style.cssText = 'background:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #F59E0B;border-radius:12px;padding:12px 16px;margin:0 0 1rem;color:#92400E;font-size:.85rem;line-height:1.5;';
             el.innerHTML = `<b><i class="fas fa-triangle-exclamation"></i> Belum mengatur jadwal ${this._bulanIniLabel()} (${belum.length} unit)</b>
-                <ul style="margin:6px 0 0 18px;padding:0">${belum.map(k => `<li>${this._escAttr(this._labelUnit(k))} &mdash; pemegang: ${pemegang[k].map(n => this._escAttr(n)).join(', ')}</li>`).join('')}</ul>`;
+                <ul style="margin:6px 0 0 18px;padding:0">${belum.map(k => `<li>${this._escAttr(this._labelUnit(k))} &mdash; pemegang: ${pemegang[k].filter(n => !/IRMA\s+AKHMALIA/i.test(String(n))).map(n => this._escAttr(n)).join(', ')}</li>`).join('')}</ul>`;
             head.insertAdjacentElement('afterend', el);
         } catch (e) { console.warn('Pengingat jadwal jaga (admin) gagal dimuat:', e); }
     },
