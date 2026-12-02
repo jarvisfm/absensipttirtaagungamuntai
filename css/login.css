@@ -378,13 +378,13 @@
     gap: var(--spacing);
     width: 100%;
     padding: var(--spacing-md);
-    background: var(--color-primary-gradient);
+    background: linear-gradient(135deg, #0A4F94 0%, #028ED8 100%);
     color: var(--color-white);
     border-radius: var(--border-radius);
     font-size: var(--font-size);
     font-weight: 600;
     margin-top: var(--spacing);
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.3);
+    box-shadow: 0 4px 14px rgba(2, 142, 216, 0.3);
     transition: all var(--transition-fast);
     position: relative;
     overflow: hidden;
@@ -407,7 +407,7 @@
 
 .btn-login:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(245, 158, 11, 0.4);
+    box-shadow: 0 6px 20px rgba(2, 142, 216, 0.4);
 }
 
 .btn-login:active {
@@ -592,8 +592,8 @@
     width: 18px;
     height: 18px;
     margin: -9px 0 0 -9px;
-    border: 2.5px solid rgba(245, 158, 11, 0.25);
-    border-top-color: var(--color-primary);
+    border: 2.5px solid rgba(2, 142, 216, 0.25);
+    border-top-color: #028ED8;
     border-radius: 50%;
     animation: btn-login-spin 0.7s linear infinite;
 }
@@ -625,7 +625,7 @@
     }
     #login-container::after {
         content: ""; position: absolute; width: 160px; height: 160px; border-radius: 50%;
-        background: rgba(252, 209, 0, .12); left: -60px; top: 150px; pointer-events: none;
+        background: rgba(125, 211, 252, .12); left: -60px; top: 150px; pointer-events: none;
     }
 
     /* ---- Bagian atas: logo + judul + jam ---- */
@@ -648,7 +648,7 @@
         margin-top: 10px; flex-direction: row; gap: 8px; padding: 5px 14px; border-radius: 999px;
         background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28);
     }
-    #login-container .login-live-clock-time { font-size: 13px; letter-spacing: .3px; text-shadow: none; color: #FCD100; }
+    #login-container .login-live-clock-time { font-size: 13px; letter-spacing: .3px; text-shadow: none; color: #7DD3FC; }
     #login-container .login-live-clock-date { font-size: 11.5px; color: rgba(255, 255, 255, .9); }
 
     /* ---- Bagian bawah: kartu putih berisi form ---- */
@@ -676,7 +676,7 @@
     #login-container .toggle-password i { position: static; }
     #login-container .btn-login {
         height: 52px; padding: 0; margin-top: 4px; border-radius: 14px; font-size: 15px; font-weight: 800;
-        box-shadow: 0 8px 18px rgba(245, 158, 11, .4);
+        box-shadow: 0 8px 18px rgba(2, 142, 216, .4);
     }
     #login-container .btn-biometric { height: 46px; padding: 0; margin-top: 12px; border-radius: 14px; border: 1.5px solid #bfdbfe; color: #0b3a6e; }
     #login-container .btn-biometric:hover { background: #eff6ff; }
@@ -712,73 +712,73 @@
         background: transparent; pointer-events: none; z-index: 0; left: 0;
         background: none; width: 0; height: 0;
         box-shadow:
-        43vw 19vh 0 2px rgba(252,209,0,0.35),
+        43vw 19vh 0 2px rgba(125,211,252,0.35),
         11vw 68vh 0 1px rgba(255,255,255,0.5),
         76vw 7vh 0 3px rgba(255,255,255,0.35),
         6vw 11vh 0 2px rgba(255,255,255,0.65),
         10vw 30vh 0 1px rgba(255,255,255,0.65),
         9vw 72vh 0 1px rgba(255,255,255,0.35),
-        82vw 80vh 0 3px rgba(252,209,0,0.35),
+        82vw 80vh 0 3px rgba(125,211,252,0.35),
         75vw 74vh 0 2px rgba(255,255,255,0.4),
         30vw 5vh 0 3px rgba(255,255,255,0.35),
         39vw 53vh 0 1px rgba(255,255,255,0.4),
         75vw 39vh 0 3px rgba(255,255,255,0.35),
         15vw 74vh 0 3px rgba(255,255,255,0.35),
-        49vw 12vh 0 3px rgba(252,209,0,0.35),
+        49vw 12vh 0 3px rgba(125,211,252,0.35),
         74vw 7vh 0 3px rgba(255,255,255,0.35),
         65vw 87vh 0 3px rgba(255,255,255,0.65),
         42vw 59vh 0 3px rgba(255,255,255,0.65),
         48vw 38vh 0 1px rgba(255,255,255,0.35),
         91vw 99vh 0 1px rgba(255,255,255,0.4),
-        75vw 38vh 0 3px rgba(252,209,0,0.75),
+        75vw 38vh 0 3px rgba(125,211,252,0.75),
         45vw 93vh 0 2px rgba(255,255,255,0.5),
         79vw 9vh 0 1px rgba(255,255,255,0.65),
         23vw 96vh 0 2px rgba(255,255,255,0.35),
         64vw 53vh 0 1px rgba(255,255,255,0.4),
         73vw 73vh 0 2px rgba(255,255,255,0.5),
-        90vw 44vh 0 3px rgba(252,209,0,0.75),
+        90vw 44vh 0 3px rgba(125,211,252,0.75),
         76vw 58vh 0 1px rgba(255,255,255,0.4),
         36vw 60vh 0 1px rgba(255,255,255,0.4),
         95vw 89vh 0 2px rgba(255,255,255,0.65),
         38vw 91vh 0 2px rgba(255,255,255,0.5),
         4vw 59vh 0 2px rgba(255,255,255,0.35),
-        80vw 14vh 0 2px rgba(252,209,0,0.35),
+        80vw 14vh 0 2px rgba(125,211,252,0.35),
         29vw 98vh 0 2px rgba(255,255,255,0.35),
         96vw 31vh 0 2px rgba(255,255,255,0.65),
         65vw 10vh 0 1px rgba(255,255,255,0.65),
         53vw 70vh 0 2px rgba(255,255,255,0.35),
         57vw 70vh 0 2px rgba(255,255,255,0.65),
-        43vw 119vh 0 2px rgba(252,209,0,0.35),
+        43vw 119vh 0 2px rgba(125,211,252,0.35),
         11vw 168vh 0 1px rgba(255,255,255,0.5),
         76vw 107vh 0 3px rgba(255,255,255,0.35),
         6vw 111vh 0 2px rgba(255,255,255,0.65),
         10vw 130vh 0 1px rgba(255,255,255,0.65),
         9vw 172vh 0 1px rgba(255,255,255,0.35),
-        82vw 180vh 0 3px rgba(252,209,0,0.35),
+        82vw 180vh 0 3px rgba(125,211,252,0.35),
         75vw 174vh 0 2px rgba(255,255,255,0.4),
         30vw 105vh 0 3px rgba(255,255,255,0.35),
         39vw 153vh 0 1px rgba(255,255,255,0.4),
         75vw 139vh 0 3px rgba(255,255,255,0.35),
         15vw 174vh 0 3px rgba(255,255,255,0.35),
-        49vw 112vh 0 3px rgba(252,209,0,0.35),
+        49vw 112vh 0 3px rgba(125,211,252,0.35),
         74vw 107vh 0 3px rgba(255,255,255,0.35),
         65vw 187vh 0 3px rgba(255,255,255,0.65),
         42vw 159vh 0 3px rgba(255,255,255,0.65),
         48vw 138vh 0 1px rgba(255,255,255,0.35),
         91vw 199vh 0 1px rgba(255,255,255,0.4),
-        75vw 138vh 0 3px rgba(252,209,0,0.75),
+        75vw 138vh 0 3px rgba(125,211,252,0.75),
         45vw 193vh 0 2px rgba(255,255,255,0.5),
         79vw 109vh 0 1px rgba(255,255,255,0.65),
         23vw 196vh 0 2px rgba(255,255,255,0.35),
         64vw 153vh 0 1px rgba(255,255,255,0.4),
         73vw 173vh 0 2px rgba(255,255,255,0.5),
-        90vw 144vh 0 3px rgba(252,209,0,0.75),
+        90vw 144vh 0 3px rgba(125,211,252,0.75),
         76vw 158vh 0 1px rgba(255,255,255,0.4),
         36vw 160vh 0 1px rgba(255,255,255,0.4),
         95vw 189vh 0 2px rgba(255,255,255,0.65),
         38vw 191vh 0 2px rgba(255,255,255,0.5),
         4vw 159vh 0 2px rgba(255,255,255,0.35),
-        80vw 114vh 0 2px rgba(252,209,0,0.35),
+        80vw 114vh 0 2px rgba(125,211,252,0.35),
         29vw 198vh 0 2px rgba(255,255,255,0.35),
         96vw 131vh 0 2px rgba(255,255,255,0.65),
         65vw 110vh 0 1px rgba(255,255,255,0.65),
