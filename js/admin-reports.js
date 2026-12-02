@@ -2532,13 +2532,13 @@ const adminReports = {
         };
 
         // Status keseluruhan hari: yang terburuk dari sesi-sesi yang ada.
-        const dayStatus = (row, statuses) => {
+        const dayStatus = (row, statuses, fields) => {
             if (statuses.clockIn === 'Tidak Hadir') return 'Tidak Hadir';
             if (statuses.clockIn === 'SPK') return 'SPK';
             if (statuses.clockIn === 'Menunggu Approval') return 'Menunggu Approval';
             if (statuses.clockIn === 'Hadir (Kendala Teknis)') return 'Hadir (Kendala Teknis)';
             if (!row.clockIn) return '-';
-            const all = FIELDS.map(f => statuses[f]);
+            const all = (fields || FIELDS).map(f => statuses[f]);
             if (all.includes('Terlambat')) return 'Terlambat';
             if (all.includes('Hadir Terlambat')) return 'Hadir Terlambat';
             if (all.includes('Tidak Hadir')) return 'Hadir (Ada Sesi Tidak Hadir)';
@@ -2558,14 +2558,15 @@ const adminReports = {
 
             // Hitungan ringkasan - aturan SAMA dengan badge di layar.
             const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
-                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(cfg, rows) : 0);
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(cfg, rows) : 0);
+            const SESI_HITUNG = this._rekapSesiFields(emp); // TRD: hanya Masuk & Pulang
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
             let totalHadirTerlambat = 0;
             if (cfg) {
                 rows.forEach(r => {
                     const st = String(r.status || '').toLowerCase();
                     if (!isAttendanceRowCountable(st)) return;
-                    FIELDS.forEach(f => {
+                    SESI_HITUNG.forEach(f => {
                         if (!r[f]) return;
                         const lbl = getSessionAttendanceLabel(cfg, r.shift, r.date, f, r[f]);
                         if (lbl && lbl.text === 'Hadir Terlambat') totalHadirTerlambat++;
@@ -2574,7 +2575,7 @@ const adminReports = {
             }
             let totalTidakHadir = 0;
             rows.forEach(r => {
-                FIELDS.forEach(f => {
+                SESI_HITUNG.forEach(f => {
                     const v = r[f];
                     if (v === 'Tidak Hadir') totalTidakHadir++;
                     else if (v === 'Hadir (Kendala Teknis)' || v === 'SPK') totalHadir++;
@@ -2620,7 +2621,7 @@ const adminReports = {
                     row.breakStart || '–', sts.breakStart,
                     row.breakEnd || '–', sts.breakEnd,
                     row.clockOut || '–', sts.clockOut,
-                    dayStatus(row, sts)]);
+                    dayStatus(row, sts, this._rekapSesiFields(emp))]);
             });
         });
 
@@ -2966,6 +2967,15 @@ const adminReports = {
     // TANPA menduplikasi logika hitungnya - rumus di dalam PERSIS SAMA,
     // cuma sekarang menerima daftar karyawan & tanggal dari pemanggil
     // (bukan langsung pakai variabel di scope luar seperti sebelumnya).
+    // [TAMBAHAN] Khusus jadwal TRD: sesi Istirahat & Kembali TIDAK ikut dihitung di rekap CETAK dan
+    // EXPORT (hanya Masuk & Pulang). Tampilan tabel Rekap Absensi di layar tidak berubah.
+    _rekapAbaikanIstirahat(emp) {
+        return String((emp && emp.shift) || '').trim().toUpperCase() === 'TRD';
+    },
+    _rekapSesiFields(emp) {
+        return this._rekapAbaikanIstirahat(emp) ? ['clockIn', 'clockOut'] : ['clockIn', 'breakStart', 'breakEnd', 'clockOut'];
+    },
+
     _computeAttendanceRekapRows(employeesSubset, dateInRange, month, dateFrom, dateTo) {
         return employeesSubset.map((emp, idx) => {
             let attRows = (this.rawAttendance || []).filter(r => String(r.userId) === String(emp.id));
@@ -2973,7 +2983,7 @@ const adminReports = {
             // (26 September 2026) + Istirahat/Kembali berlabel "Terlambat" - lihat
             // countBreakSessionsVeryLate() di session-status.js (sama dgn badge).
             const terlambat = attRows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
-                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, attRows) : 0);
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, attRows) : 0);
 
             const hadirDasar = attRows.filter(r => ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase())).length;
             // [TAMBAHAN] Sesi yang ditandai literal "Hadir (Kendala Teknis)"
@@ -2982,7 +2992,7 @@ const adminReports = {
             // - lihat Spk.gs) dihitung sebagai Hadir juga, per KEJADIAN sesi
             // - sama pola dengan tanpaKabar di bawah.
             const hadirKendalaSpk = attRows.reduce((count, r) => {
-                return count + ['clockIn', 'breakStart', 'breakEnd', 'clockOut']
+                return count + this._rekapSesiFields(emp)
                     .filter(field => r[field] === 'Hadir (Kendala Teknis)' || r[field] === 'SPK').length;
             }, 0);
             const hadir = hadirDasar + hadirKendalaSpk;
@@ -2991,7 +3001,7 @@ const adminReports = {
                 attRows.forEach(r => {
                     const statusLower = String(r.status || '').toLowerCase();
                     if (!isAttendanceRowCountable(statusLower)) return;
-                    ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(field => {
+                    this._rekapSesiFields(emp).forEach(field => {
                         if (!r[field]) return;
                         const lbl = getSessionAttendanceLabel(this.shiftTypesConfigFull, r.shift, r.date, field, r[field]);
                         if (lbl && lbl.text === 'Hadir Terlambat') hadirTerlambat++;
@@ -3011,7 +3021,7 @@ const adminReports = {
             // dicek juga untuk jaga-jaga walau backend saat ini tidak
             // pernah menulis "Tidak Hadir" ke clockIn.
             const tanpaKabar = attRows.reduce((count, r) => {
-                return count + ['clockIn', 'breakStart', 'breakEnd', 'clockOut']
+                return count + this._rekapSesiFields(emp)
                     .filter(field => r[field] === 'Tidak Hadir').length;
             }, 0);
 
@@ -3233,9 +3243,9 @@ const adminReports = {
             // (26 September 2026) + Istirahat/Kembali berlabel "Terlambat" - lihat
             // countBreakSessionsVeryLate() di session-status.js (sama dgn badge).
             terlambat += rows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
-                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
             tanpaKabar += rows.reduce((count, r) => {
-                return count + ['clockIn', 'breakStart', 'breakEnd', 'clockOut']
+                return count + this._rekapSesiFields(emp)
                     .filter(field => r[field] === 'Tidak Hadir').length;
             }, 0);
         });
