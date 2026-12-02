@@ -999,3 +999,59 @@
         padding: 9px 10px;
     }
 }
+
+
+/* ---- Sub-tab jenis pengajuan (di bawah tab utama, tab "Perlu Diproses") ---- */
+.ap-subtabs {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 var(--spacing-md);
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+}
+.ap-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 14px;
+    border: 1px solid var(--border-color, #E2E8F0);
+    border-radius: 999px;
+    background: var(--bg-secondary, #fff);
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.ap-sub:hover { color: var(--text-primary); border-color: var(--color-primary); }
+.ap-sub.active {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
+}
+.ap-sub-count {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--color-gray-100);
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.ap-sub-count.has { background: var(--color-primary); color: #fff; }
+.ap-sub.active .ap-sub-count { background: rgba(255,255,255,.25); color: #fff; }
+.ap-sub-empty {
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--text-secondary);
+    background: var(--bg-secondary, #fff);
+    border: 1px dashed var(--border-color, #E2E8F0);
+    border-radius: var(--border-radius-lg, 14px);
+}
