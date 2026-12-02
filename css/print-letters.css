@@ -264,12 +264,15 @@
     html, body { height: auto; overflow: visible; }
     /* display:none (bukan hanya visibility:hidden) supaya elemen ini benar-benar
        tidak memakan ruang tinggi dokumen -> mencegah halaman kosong ekstra saat print */
-    #login-container,
-    #app-container { display: none !important; }
+    /* [PERBAIKAN] Aturan "sembunyikan semua kecuali surat" HANYA berlaku saat ada surat/overlay cetak
+       yang sedang terbuka (.active). Sebelumnya berlaku selalu, sehingga Ctrl+P di halaman biasa
+       (mis. Rekap Absensi) menghasilkan halaman kosong. */
+    body:has(.print-letter-overlay.active) #login-container,
+    body:has(.print-letter-overlay.active) #app-container { display: none !important; }
 
-    body * { visibility: hidden; }
-    .print-letter-overlay,
-    .print-letter-overlay * { visibility: visible; }
+    body:has(.print-letter-overlay.active) * { visibility: hidden; }
+    body:has(.print-letter-overlay.active) .print-letter-overlay.active,
+    body:has(.print-letter-overlay.active) .print-letter-overlay.active * { visibility: visible; }
     .print-letter-overlay {
         position: absolute;
         top: 0;
