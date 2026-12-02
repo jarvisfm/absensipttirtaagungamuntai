@@ -60,6 +60,7 @@ const permintaanBarang = {
         this.loading = false;
         if (!this._tabAllowed(this.tab)) this.tab = 'ringkasan';
         this.render();
+        this._liveStart();
     },
 
     /** Punya hak persetujuan: Asmen, Manajer, Direktur, Pejabat Pengadaan, atau pernah/sedang ditunjuk di alur permintaan. */
@@ -436,6 +437,54 @@ const permintaanBarang = {
     },
 
     // ── Detail ─────────────────────────────────────────────
+    // ── Pembaruan otomatis (hampir realtime) ───────────────
+    // Selama halaman ini terbuka, status persetujuan dicek tiap LIVE_MS detik.
+    // Kalau manajer baru saja menyetujui/menolak, tampilan pemohon ikut berubah
+    // sendiri (daftar & tabel tanda tangan di detail) tanpa perlu refresh.
+    LIVE_MS: 10000,
+    _liveTimer: null,
+    _liveBusy: false,
+    _liveSig: '',
+    _liveStart() {
+        if (!this._liveBound) {
+            this._liveBound = true;
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) this._liveTick(); });
+        }
+        if (!this._liveTimer) this._liveTimer = setInterval(() => this._liveTick(), this.LIVE_MS);
+    },
+    _liveStop() { if (this._liveTimer) { clearInterval(this._liveTimer); this._liveTimer = null; } },
+    async _liveTick() {
+        if (document.hidden || this._liveBusy) return;
+        if (!document.getElementById('pb-root')) { this._liveStop(); return; }
+        if (typeof router !== 'undefined' && router.currentPage !== 'permintaan-barang') { this._liveStop(); return; }
+        this._liveBusy = true;
+        try {
+            const ov = document.getElementById('pb-overlay');
+            if (ov) {
+                // Detail terbuka: segarkan hanya bila statusnya berubah & tidak sedang mengisi paraf/catatan.
+                if (!this.detail || this._sig) return;
+                const res = await api.getDetailPermintaanBarang(this.detail.id);
+                if (!res || !res.success || !document.getElementById('pb-overlay')) return;
+                const sig = JSON.stringify([res.data.status, res.data.steps, res.data.items]) + Object.keys(res.ttd || {}).join();
+                const lama = JSON.stringify([this.detail.status, this.detail.steps, this.detail.items]) + Object.keys(this.detailTtd || {}).join();
+                if (sig !== lama && !this._sig) {
+                    this.detail = res.data;
+                    this.detailTtd = res.ttd || {};
+                    this._renderDetail();
+                }
+            } else if (this.tab !== 'baru') {
+                const l = await api.getPermintaanBarangList();
+                if (!l || !l.success || document.getElementById('pb-overlay') || this.tab === 'baru') return;
+                const sig = JSON.stringify(l.data);
+                if (sig !== JSON.stringify(this.list)) {
+                    this.list = l.data;
+                    this.render();
+                }
+            }
+        } catch (e) { /* diam-diam: coba lagi di putaran berikutnya */ }
+        finally { this._liveBusy = false; }
+    },
+
     async openDetail(id) {
         this._closeDetail();
         const ov = document.createElement('div');
