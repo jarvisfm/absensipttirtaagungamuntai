@@ -639,13 +639,33 @@ const kgb = {
         return all.filter(x => String(x.id) === String(id))[0] || null;
     },
 
+    // Pratinjau berkas sebagai pop-up (iframe preview Drive) di atas modal detail,
+    // jadi tidak pindah ke tab/halaman baru. Tutup pop-up -> kembali ke detail.
+    previewBerkas(a, ev) {
+        if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1)) return true;
+        const href = a.getAttribute('href') || '';
+        const src = href.replace(/\/view(\?.*)?$/, '/preview');
+        const old = this._$('kg-preview'); if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'kg-preview'; ov.className = 'kg-preview';
+        ov.innerHTML = `<div class="kg-pv-box" role="dialog">
+            <div class="kg-pv-h"><i class="fas fa-file-pdf"></i><h4>${this._e(a.getAttribute('data-judul') || 'Berkas')}</h4>
+                <a class="kg-pv-x kg-pv-open" href="${this._e(href)}" target="_blank" rel="noopener" title="Buka di tab baru"><i class="fas fa-arrow-up-right-from-square"></i></a>
+                <button type="button" class="kg-pv-x" onclick="kgb.tutupPreview()" aria-label="Tutup"><i class="fas fa-xmark"></i></button></div>
+            <div class="kg-pv-b"><iframe src="${this._e(src)}" allow="autoplay"></iframe></div></div>`;
+        ov.addEventListener('mousedown', (e) => { if (e.target === ov) this.tutupPreview(); });
+        document.body.appendChild(ov);
+        return false;
+    },
+    tutupPreview() { const o = this._$('kg-preview'); if (o) o.remove(); },
+
     openDetail(id) {
         const x = this._find(id);
         if (!x) return;
         this._detailId = x.id;
         const cfg = (this.ctx.langkah || []).filter(s => s.key === x.langkahSaya)[0];
         const files = x.berkas.map(b => `
-            <a class="kg-doc" href="${this._e(b.url)}" target="_blank" rel="noopener">
+            <a class="kg-doc" href="${this._e(b.url)}" target="_blank" rel="noopener" onclick="return kgb.previewBerkas(this, event)" data-judul="${this._e(b.label)}">
                 <i class="fas ${/\.pdf$/i.test(b.nama) ? 'fa-file-pdf' : 'fa-file-lines'}"></i>
                 <div><b>${this._e(b.label)}</b><small>${this._e(b.nama || 'Buka berkas')}</small></div><i class="fas fa-arrow-up-right-from-square go"></i></a>`).join('');
         let aksi = '';
