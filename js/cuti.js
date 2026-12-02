@@ -1386,7 +1386,7 @@ const cuti = {
             { cls: 'ap-c-note', label: 'Keterangan', html: `<div class="ap-note" title="${ui.esc(item.reason || '')}">${item.reason ? ui.esc(item.reason) : '<span class="ap-muted">-</span>'}</div>` },
             { cls: 'ap-c-prog', label: 'Status Persetujuan', html: ui.progress(stages, item.status, statusLabel, `cuti.showApprovalProgress(${item.id})`) },
             { cls: 'ap-c-act', html: actionHtml }
-        ]);
+        ], 'cuti');
     },
 
     openApprovalModal(id, role) {
