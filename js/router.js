@@ -48,12 +48,18 @@ const router = {
     
     navigate(page) {
         if (!this.routes.includes(page)) return;
+        // [TAMBAHAN] Pensiunan: hanya Dashboard & Edit Profil.
+        if (typeof auth !== 'undefined' && auth.isPensiun && auth.isPensiun() && !auth.PENSIUN_PAGES.includes(page)) {
+            if (typeof toast !== 'undefined') toast.show('Karyawan pensiun hanya dapat mengakses Dashboard dan Edit Profil.', 'warning', 'Akses Dibatasi', 4000);
+            page = 'dashboard';
+        }
         
         this.showPage(page, true);
         storage.set('currentPage', page);
     },
     
     showPage(page, pushState = true) {
+        if (typeof auth !== 'undefined' && auth.isPensiun && auth.isPensiun() && !auth.PENSIUN_PAGES.includes(page)) page = 'dashboard';
         const previousPage = this.currentPage;
         this.currentPage = page;
 
