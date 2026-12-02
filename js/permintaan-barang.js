@@ -776,6 +776,11 @@ const permintaanBarang = {
         }
         const b1 = document.getElementById('pb-btn-setuju'), b2 = document.getElementById('pb-btn-tolak');
         [b1, b2].forEach(b => { if (b) b.disabled = true; });
+        // Loading proses: tombol berubah jadi spinner + layar loading (mencegah klik ganda)
+        const _lblAktif = keputusan === 'Disetujui' ? b1 : b2;
+        const _lblAsal = _lblAktif ? _lblAktif.innerHTML : '';
+        if (_lblAktif) _lblAktif.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (keputusan === 'Disetujui' ? 'Memproses persetujuan...' : 'Memproses penolakan...');
+        this._loading('load', keputusan === 'Disetujui' ? 'Menyimpan persetujuan...' : 'Menyimpan penolakan...');
         try {
             const sel = document.getElementById('pb-pengadaan');
             const res = await api.approvePermintaanBarang({
@@ -785,8 +790,11 @@ const permintaanBarang = {
             toast.success(res.message || 'Berhasil');
             this._closeDetail();
             await this.init();
+            this._loading(null);
         } catch (e) {
+            this._loading(null);
             toast.error(e.message || 'Gagal memproses');
+            if (_lblAktif) _lblAktif.innerHTML = _lblAsal;
             [b1, b2].forEach(b => { if (b) b.disabled = false; });
         }
     },
