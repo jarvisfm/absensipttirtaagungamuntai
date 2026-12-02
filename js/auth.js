@@ -156,6 +156,7 @@ const auth = {
             return;
         }    
 
+        if (typeof toast.clearSticky === 'function') toast.clearSticky(); // buang pesan gagal login sebelumnya
         // Show loading
         const submitBtn = e.target.querySelector('.btn-login');
         submitBtn.classList.add('loading');
@@ -197,7 +198,7 @@ const auth = {
                 };
     
             } else {
-                toast.error(result.userMessage || result.error || 'Email atau password salah!');
+                toast.show(result.userMessage || result.error || 'Email atau password salah!', 'error', '', 0); // menetap sampai ditutup (x)
                 submitBtn.classList.remove('loading');
                 submitBtn.disabled = false;
                 return;
@@ -1060,7 +1061,7 @@ table.sub td{padding:0 1mm 0 0}
         sessionStorage.removeItem('adminSwitchMode');
         document.body.classList.remove('is-pensiun');
         this.showLogin();
-        toast.show('Akun Anda sudah Non Aktif sehingga tidak dapat digunakan lagi. Silakan hubungi Admin.', 'warning', 'Akun Non Aktif', 8000);
+        toast.show('Akun Anda sudah Non Aktif sehingga tidak dapat digunakan lagi. Silakan hubungi Admin.', 'warning', 'Akun Non Aktif', 0);
     },
 
     updateSharedMenuNav() {
