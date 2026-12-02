@@ -684,11 +684,11 @@ const telaahStaf = {
                     ${(d.pengadaan || []).map(p => `<option value="${this._e(p.id)}">${this._e(p.nama)}</option>`).join('')}</select>` : '';
             aksi = `<div class="tl-approve">
                 ${pilih}
+                <label class="tl-lbl">Catatan Disposisi <small>(opsional untuk Setujui, wajib untuk Tolak)</small></label>
+                ${richNote.editorHtml('tl-dp-cat', { placeholder: 'Ketik catatan disposisi di sini...' })}
                 <label class="tl-lbl">Paraf <small>(wajib untuk Setujui)</small></label>
                 <div class="tl-sig-wrap"><canvas id="tl-paraf"></canvas></div>
                 <button class="tl-btn tl-btn-sm" onclick="telaahStaf._clearSig('_psig')"><i class="fas fa-eraser"></i> Hapus coretan</button>
-                <label class="tl-lbl">Catatan Disposisi <small>(opsional untuk Setujui, wajib untuk Tolak)</small></label>
-                ${richNote.editorHtml('tl-dp-cat', { placeholder: 'Ketik catatan disposisi di sini...' })}
                 <div class="tl-actions">
                     <button class="tl-btn tl-btn-ok" id="tl-btn-setuju" onclick="telaahStaf.putuskan('Disetujui')"><i class="fas fa-check"></i> Setujui</button>
                     <button class="tl-btn tl-btn-danger" id="tl-btn-tolak" onclick="telaahStaf.putuskan('Ditolak')"><i class="fas fa-xmark"></i> Tolak</button>
