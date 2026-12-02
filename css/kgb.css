@@ -248,3 +248,14 @@ body.kg-lock{overflow:hidden}
 .kg-j-pangkat .kg-form input:focus,.kg-j-pangkat .kg-form select:focus,.kg-j-pangkat .kg-form textarea:focus,.kg-j-pangkat .kg-proc textarea:focus{border-color:#6366F1;box-shadow:0 0 0 3px rgba(99,102,241,.16)}
 .kg-j-pangkat .kg-spin{border-color:#E0E7FF;border-top-color:#6366F1}
 .kg-j-pangkat .kg-empty>i{color:#C7D2FE}
+
+/* Pop-up pratinjau berkas (di atas modal detail) */
+.kg-preview{position:fixed;inset:0;z-index:10300;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;animation:kgFade .15s ease}
+.kg-pv-box{background:#fff;border-radius:18px;width:100%;max-width:820px;height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 70px rgba(15,23,42,.4);animation:kgUp .2s ease}
+.kg-pv-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #E2E8F0}
+.kg-pv-h>i{color:#10B981;font-size:1.2rem}
+.kg-pv-h h4{flex:1;margin:0;font-size:.95rem;font-weight:800;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kg-pv-x{width:34px;height:34px;border-radius:10px;border:none;background:#F1F5F9;color:#475569;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:.85rem}
+.kg-pv-x:hover{background:#E2E8F0}
+.kg-pv-b{flex:1;padding:10px 14px 14px;min-height:0}
+.kg-pv-b iframe{width:100%;height:100%;border:1px solid #E2E8F0;border-radius:10px;background:#1c1c1c}
