@@ -1721,7 +1721,7 @@ const izin = {
             { cls: 'ap-c-note', label: 'Keterangan', html: `<div class="ap-note" title="${ui.esc(item.reason || '')}">${item.reason ? ui.esc(item.reason) : '<span class="ap-muted">-</span>'}</div>${noteExtra}` },
             { cls: 'ap-c-prog', label: 'Status Persetujuan', html: ui.progress(stages, item.status, statusLabel, `izin.showApprovalProgress(${item.id})`) },
             { cls: 'ap-c-act', html: actionHtml }
-        ]);
+        ], item.type);
     },
 
     openApprovalModal(id, role) {
@@ -1972,6 +1972,7 @@ const approvalUI = {
     _groups: {},   // role -> { pending:[card], history:[card], radius:[card] }
     _tab: {},      // role -> tab aktif ('pending' | 'history' | 'radius')
     _counts: {},   // role -> { izin, cuti, oor }
+    _sub: {},      // role -> filter jenis di tab Perlu Diproses ('all' | 'sick' | 'keluar_kantor' | 'izin_harian' | 'cuti')
 
     esc(v) {
         return String(v == null ? '' : v)
@@ -2036,9 +2037,9 @@ const approvalUI = {
     },
 
     // cells: [{ html, cls?, label? }]
-    row(accent, cells) {
+    row(accent, cells, apType) {
         return `
-            <div class="ap-row" style="--ap-accent:${accent};">
+            <div class="ap-row" style="--ap-accent:${accent};"${apType ? ` data-ap-type="${this.esc(apType)}"` : ''}>
                 ${cells.map(c => `
                     <div class="ap-cell ${c.cls || ''}">
                         ${c.label ? `<div class="ap-lbl">${this.esc(c.label)}</div>` : ''}
@@ -2114,10 +2115,87 @@ const approvalUI = {
                 const btn = e.target.closest('.ap-tab');
                 if (btn) this.showTab(role, btn.dataset.tab);
             });
+
+            // [TAMBAHAN] Sub-tab jenis pengajuan di bawah tab utama (aktif di tab "Perlu Diproses").
+            const subs = document.createElement('div');
+            subs.className = 'ap-subtabs';
+            subs.innerHTML = this.SUBS.map(x => `<button type="button" class="ap-sub" data-sub="${x[0]}"><i class="fas ${x[2]}"></i> ${x[1]} <span class="ap-sub-count" data-subcount="${x[0]}">0</span></button>`).join('');
+            subs.addEventListener('click', (e) => {
+                const b = e.target.closest('.ap-sub');
+                if (!b) return;
+                this._sub[role] = b.dataset.sub;
+                this._applySub(role);
+            });
+            const emp = document.createElement('div');
+            emp.className = 'ap-sub-empty';
+            emp.style.display = 'none';
+            bar2.insertAdjacentElement('afterend', subs);
+            subs.insertAdjacentElement('afterend', emp);
+            // Isi daftar dirender ulang oleh izin.js/cuti.js (setelah setCount) -> terapkan ulang filter & hitungan.
+            let raf = 0;
+            const obs = new MutationObserver(() => {
+                if (raf) return;
+                raf = requestAnimationFrame(() => { raf = 0; this._applySub(role); });
+            });
+            [`approval-${role}-list`, `approval-${role}-list-cuti`].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) obs.observe(el, { childList: true });
+            });
         }
 
         this.showTab(role, this._tab[role] || 'pending');
         this._paintCounts(role);
+    },
+
+    SUBS: [
+        ['all', 'Semua', 'fa-layer-group'],
+        ['sick', 'Sakit', 'fa-briefcase-medical'],
+        ['keluar_kantor', 'Izin Keluar Kantor', 'fa-right-from-bracket'],
+        ['izin_harian', 'Surat Izin Harian', 'fa-calendar-day'],
+        ['cuti', 'Cuti', 'fa-umbrella-beach']
+    ],
+
+    // Terapkan sub-tab jenis: hanya berlaku saat tab utama = Perlu Diproses.
+    _applySub(role) {
+        const g = this._groups[role];
+        const pg = document.getElementById(`page-approval-${role}`);
+        if (!g || !pg) return;
+        const subs = pg.querySelector('.ap-subtabs');
+        const emptyEl = pg.querySelector('.ap-sub-empty');
+        const tab = this._tab[role] || 'pending';
+        if (subs) subs.style.display = tab === 'pending' ? '' : 'none';
+        if (emptyEl) emptyEl.style.display = 'none';
+        if (tab !== 'pending') return;
+
+        const [cardIzin, cardCuti] = g.pending;
+        const cnt = { sick: 0, keluar_kantor: 0, izin_harian: 0, cuti: 0, all: 0 };
+        if (cardIzin) cardIzin.querySelectorAll('.ap-row').forEach(r => {
+            cnt.all++;
+            const t = r.getAttribute('data-ap-type');
+            if (t in cnt) cnt[t]++;
+        });
+        if (cardCuti) cardCuti.querySelectorAll('.ap-row').forEach(r => { cnt.all++; cnt.cuti++; });
+        if (subs) {
+            this.SUBS.forEach(x => {
+                const c = subs.querySelector(`[data-subcount="${x[0]}"]`);
+                if (c) { c.textContent = cnt[x[0]] || 0; c.classList.toggle('has', (cnt[x[0]] || 0) > 0); }
+            });
+        }
+        const sub = this._sub[role] || 'all';
+        if (subs) subs.querySelectorAll('.ap-sub').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+
+        const kosong = sub !== 'all' && !cnt[sub];
+        if (cardIzin) cardIzin.style.display = (sub === 'cuti' || kosong) ? 'none' : '';
+        if (cardCuti) {
+            cardCuti.style.display = (sub === 'all' || sub === 'cuti') && !kosong ? '' : 'none';
+            cardCuti.style.marginTop = (cardIzin && cardIzin.style.display !== 'none') ? '1.5rem' : '0';
+        }
+        if (emptyEl && kosong) {
+            const lbl = (this.SUBS.find(x => x[0] === sub) || [])[1] || '';
+            emptyEl.textContent = `Tidak ada pengajuan ${lbl} yang perlu diproses saat ini.`;
+            emptyEl.style.display = '';
+        }
+        this._applySearch(role);
     },
 
     showTab(role, key) {
@@ -2140,6 +2218,7 @@ const approvalUI = {
                 }
             });
         });
+        this._applySub(role);
     },
 
     // source: 'izin' | 'cuti' | 'oor' - jumlah pengajuan yang menunggu
@@ -2182,8 +2261,14 @@ const approvalUI = {
         const inp = pg && pg.querySelector('.ap-search input');
         if (!pg) return;
         const key = inp ? inp.value.trim().toLowerCase() : '';
+        const sub = this._sub[role] || 'all';
+        const pendCards = ((this._groups[role] || {}).pending || []).filter(Boolean);
         pg.querySelectorAll('.ap-row').forEach(r => {
-            r.style.display = (!key || r.textContent.toLowerCase().indexOf(key) !== -1) ? '' : 'none';
+            let okSub = true;
+            if (sub !== 'all' && (this._tab[role] || 'pending') === 'pending' && pendCards.some(c => c.contains(r))) {
+                okSub = (r.getAttribute('data-ap-type') || 'cuti') === sub;
+            }
+            r.style.display = (okSub && (!key || r.textContent.toLowerCase().indexOf(key) !== -1)) ? '' : 'none';
         });
     }
 };
