@@ -11,7 +11,7 @@
 .nav-group-head span { flex: 1; white-space: nowrap; }
 .nav-group-caret { font-size: .65rem; transition: transform .25s; }
 .nav-group.is-closed .nav-group-caret { transform: rotate(-90deg); }
-.nav-group.has-active > .nav-group-head { color: var(--color-primary, #f59e0b); }
+.nav-group.has-active > .nav-group-head { color: #028ED8; }
 
 .nav-sub { list-style: none; margin: 2px 0 0; padding: 0 0 0 10px; overflow: hidden; max-height: 600px; transition: max-height .3s ease, opacity .2s ease; opacity: 1; }
 .nav-group.is-closed > .nav-sub { max-height: 0; opacity: 0; pointer-events: none; }
