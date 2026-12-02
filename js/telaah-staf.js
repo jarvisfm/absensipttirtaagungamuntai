@@ -394,7 +394,8 @@ const telaahStaf = {
         f.ttd = this._exportPng(this._sig, 360);
         f.hapusTtd = !!(this.form && this.form.hapusTtd);
         const btn = this._$('tl-simpan');
-        this._busy = true; if (btn) btn.disabled = true;
+        const _btnAsal = btn ? btn.innerHTML : '';
+        this._busy = true; if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...'; }
         try {
             const res = await api.simpanTelaah(f);
             if (!res || !res.success) throw new Error((res && res.error) || 'Gagal menyimpan');
@@ -410,7 +411,8 @@ const telaahStaf = {
         } catch (e) {
             toast.error(e.message || 'Gagal menyimpan');
         }
-        this._busy = false; if (btn && !(this.form && this.form.terkunci)) btn.disabled = false;
+        this._busy = false; if (btn) btn.innerHTML = _btnAsal;
+        if (btn && !(this.form && this.form.terkunci)) btn.disabled = false;
     },
 
     cetakForm() {
