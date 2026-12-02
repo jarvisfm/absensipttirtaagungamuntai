@@ -93,7 +93,7 @@
 @media (max-width:640px){.ap-tab{padding:9px 10px;font-size:.76rem;gap:5px}.ap-toolbar .ap-tabs{gap:2px}}
 
 /* Sub-tab jenis pengajuan mengikuti warna tema halaman (Asmen/Manajer/Direktur) */
-#page-approval-asmen .ap-sub.active,#page-approval-manajer .ap-sub.active,#page-approval-direktur .ap-sub.active{background:var(--ap-h1);border-color:var(--ap-h1);color:#fff}
-#page-approval-asmen .ap-sub:hover,#page-approval-manajer .ap-sub:hover,#page-approval-direktur .ap-sub:hover{border-color:var(--ap-h1)}
-#page-approval-asmen .ap-sub-count.has,#page-approval-manajer .ap-sub-count.has,#page-approval-direktur .ap-sub-count.has{background:var(--ap-h1)}
-#page-approval-asmen .ap-sub.active .ap-sub-count,#page-approval-manajer .ap-sub.active .ap-sub-count,#page-approval-direktur .ap-sub.active .ap-sub-count{background:rgba(255,255,255,.25)}
+#page-approval-asmen .ap-fl.active,#page-approval-manajer .ap-fl.active,#page-approval-direktur .ap-fl.active{background:var(--ap-h1);border-color:var(--ap-h1);color:#fff}
+#page-approval-asmen .ap-fl:hover,#page-approval-manajer .ap-fl:hover,#page-approval-direktur .ap-fl:hover{border-color:var(--ap-h1)}
+#page-approval-asmen .ap-fl-count.has,#page-approval-manajer .ap-fl-count.has,#page-approval-direktur .ap-fl-count.has{background:var(--ap-h1)}
+#page-approval-asmen .ap-fl.active .ap-fl-count,#page-approval-manajer .ap-fl.active .ap-fl-count,#page-approval-direktur .ap-fl.active .ap-fl-count{background:rgba(255,255,255,.25)}
