@@ -961,6 +961,7 @@ const telaahStaf = {
                     return `<div>${ya ? '<span class="cek">&#10003;</span>' : '<span class="bul">&#9675;</span>'} ${e(n)}</div>`;
                 }).join('') + '</div>';
             }
+            if (r.status === 'Dilewati' && r.alasan === 'pembuat') c += '<div class="cat">(Dilewati (pembuat telaahan))</div>';
             if (r.status === 'Ditolak') c += '<div class="cat"><b>[DITOLAK]</b></div>';
             if (!this._kosong(r.catatan)) c += `<div class="cat">${richNote.view(r.catatan)}</div>`;
             return `<tr><td class="c1">${c}</td><td class="c2">${e(r.tgl)}</td>
