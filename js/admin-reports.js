@@ -774,6 +774,25 @@ const adminReports = {
         const printBtn = document.getElementById('btn-print-attendance');
         if (printBtn) printBtn.addEventListener('click', () => this.printReport('attendance'));
 
+        // [TAMBAHAN] Ctrl+P / Print browser di halaman Rekap Absensi: tampilan layar dimuat bertahap (12 karyawan),
+        // jadi sebelum dialog cetak muncul SEMUA karyawan dirender dulu, lalu dikembalikan bertahap setelah selesai.
+        if (!this._beforePrintBound) {
+            this._beforePrintBound = true;
+            window.addEventListener('beforeprint', () => {
+                if (typeof router !== 'undefined' && router.currentPage !== 'attendance-reports') return;
+                if (!document.getElementById('page-attendance-reports')) return;
+                this._attCetakPenuh = true;
+                this._attLimit = 1000000;
+                try { this.renderAttendanceReports(); } catch (e) { /* abaikan */ }
+            });
+            window.addEventListener('afterprint', () => {
+                if (!this._attCetakPenuh) return;
+                this._attCetakPenuh = false;
+                this._attLimit = 12;
+                try { this.renderAttendanceReports(); } catch (e) { /* abaikan */ }
+            });
+        }
+
         const nameFilter = document.getElementById('attendance-name-filter');
         if (nameFilter) nameFilter.addEventListener('input', (e) => {
             this.filters.attendance.name = e.target.value.trim();
