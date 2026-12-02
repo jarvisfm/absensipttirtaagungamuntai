@@ -58,7 +58,7 @@ const toast = {
         };
 
         const toastEl = document.createElement('div');
-        toastEl.className = `toast ${type}`;
+        toastEl.className = `toast ${type}${duration === 0 ? ' toast-sticky' : ''}`;
         toastEl.innerHTML = `
             <div class="toast-icon">
                 <i class="fas ${icons[type]}"></i>
@@ -74,12 +74,21 @@ const toast = {
 
         this.container.appendChild(toastEl);
 
+        // duration 0 = menetap: tidak hilang sendiri, hanya hilang saat tombol "x" ditekan.
+        if (duration === 0) return;
+
         // Auto remove
         setTimeout(() => {
             toastEl.style.opacity = '0';
             toastEl.style.transform = 'translateX(100%)';
             setTimeout(() => toastEl.remove(), 300);
         }, duration);
+    },
+
+    // Buang notifikasi menetap (duration 0) yang masih tampil - mis. saat user mencoba login lagi.
+    clearSticky() {
+        if (!this.container) this.init();
+        if (this.container) this.container.querySelectorAll('.toast-sticky').forEach(t => t.remove());
     },
 
     success(message, title) {
