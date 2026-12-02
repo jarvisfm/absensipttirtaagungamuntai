@@ -188,6 +188,7 @@ const auth = {
                     sessionToken: result.data.sessionToken || '',
                     operatorScheduleUnit: result.data.operatorScheduleUnit || '',
                     sharedAdminMenus: result.data.sharedAdminMenus || '',
+                    statusKaryawan: String(result.data.statusKaryawan || '').toUpperCase(),
                     // TAMBAHAN: dipakai _maybeOfferPasswordChange() di bawah -
                     // lihat mustChangePassword di Auth.gs (handleLogin).
                     mustChangePassword: !!result.data.mustChangePassword,
@@ -402,6 +403,7 @@ const auth = {
                 this.currentUser.sessionToken
             );
             if (result.success && result.data && result.data.valid === false) {
+                if (result.data.nonaktif) { this._forceLogoutNonaktif(); return; }
                 this._forceLogoutOtherDevice();
             }
         } catch (e) {
@@ -1014,11 +1016,55 @@ table.sub td{padding:0 1mm 0 0}
                 u.sharedAdminMenus = latest;
                 storage.set('session', u);
             }
+            // Status Karyawan terbaru: Non Aktif -> keluar paksa; Pensiun -> menu dibatasi.
+            const st = String(res.data.statusKaryawan || 'AKTIF').toUpperCase().replace(/[\s_-]+/g, '');
+            if (st === 'NONAKTIF') { this._forceLogoutNonaktif(); return; }
+            if (st !== String(u.statusKaryawan || '')) {
+                u.statusKaryawan = st;
+                storage.set('session', u);
+            }
             this.updateSharedMenuNav();
         } catch (err) { /* abaikan - pakai data sesi yang ada */ }
     },
 
+    // [TAMBAHAN] Karyawan berstatus PENSIUN: hanya Dashboard & Edit Profil yang boleh diakses.
+    // (Admin yang masuk Mode Karyawan tidak dibatasi.)
+    PENSIUN_PAGES: ['dashboard', 'profile'],
+    isPensiun() {
+        const u = this.currentUser;
+        return !!u && u.role !== 'admin' && String(u.statusKaryawan || '').toUpperCase() === 'PENSIUN';
+    },
+    applyStatusRestriction() {
+        if (!document.getElementById('pensiun-style')) {
+            const st = document.createElement('style');
+            st.id = 'pensiun-style';
+            st.textContent = 'body.is-pensiun .nav-item:not([data-page="dashboard"]):not([data-page="profile"]),'
+                + 'body.is-pensiun .nav-group,body.is-pensiun [data-shared-menu],'
+                + 'body.is-pensiun .bottom-nav-item:not([data-page="dashboard"]):not([data-page="profile"]):not(#bottom-nav-logout),'
+                + 'body.is-pensiun #bottom-nav-more{display:none!important}';
+            document.head.appendChild(st);
+        }
+        const p = this.isPensiun();
+        document.body.classList.toggle('is-pensiun', p);
+        if (p && typeof router !== 'undefined' && !this.PENSIUN_PAGES.includes(router.currentPage)) {
+            router.navigate('dashboard');
+        }
+    },
+
+    // [TAMBAHAN] Akun diubah Admin jadi Non Aktif saat sedang login -> keluar paksa dengan pesan jelas.
+    _forceLogoutNonaktif() {
+        this.stopSessionWatcher();
+        this.currentUser = null;
+        storage.remove('session');
+        storage.remove('currentPage');
+        sessionStorage.removeItem('adminSwitchMode');
+        document.body.classList.remove('is-pensiun');
+        this.showLogin();
+        toast.show('Akun Anda sudah Non Aktif sehingga tidak dapat digunakan lagi. Silakan hubungi Admin.', 'warning', 'Akun Non Aktif', 8000);
+    },
+
     updateSharedMenuNav() {
+        this.applyStatusRestriction();
         document.querySelectorAll('[data-shared-menu]').forEach(el => {
             el.classList.toggle('hidden', !this.hasSharedMenu(el.dataset.sharedMenu));
         });
@@ -1426,6 +1472,7 @@ table.sub td{padding:0 1mm 0 0}
                 sessionToken: result.data.sessionToken || '',
                 operatorScheduleUnit: result.data.operatorScheduleUnit || '',
                 sharedAdminMenus: result.data.sharedAdminMenus || '',
+                statusKaryawan: String(result.data.statusKaryawan || '').toUpperCase(),
                 // TAMBAHAN: sama seperti handleLogin() - lihat mustChangePassword
                 // di Auth.gs.
                 mustChangePassword: !!result.data.mustChangePassword,
