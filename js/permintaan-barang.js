@@ -471,7 +471,7 @@ const permintaanBarang = {
         const nama = [`<td>${this._e(p.pemohonNama)}</td>`].concat(p.steps.map(s => {
             const cls = s.status === 'Disetujui' ? 'ok' : (s.status === 'Ditolak' ? 'no' : 'wait');
             const ic = s.status === 'Disetujui' ? '✅' : (s.status === 'Ditolak' ? '❌' : '⏳');
-            return `<td class="pb-st-${cls}">${ic} ${this._e(s.status)}${s.nama ? `<small>${this._e(s.nama)}</small>` : ''}${s.tanggal ? `<small>${this._e(s.tanggal)}</small>` : ''}</td>`;
+            return `<td class="pb-st-${cls}">${ic} ${this._e(s.status)}${s.nama ? `<small>${this._e(s.nama)}</small>` : ''}${s.tanggal ? `<small>${this._e(s.tanggal)}</small>` : ''}${(s.status === 'Disetujui' && s.catatan) ? `<small class="pb-step-note" style="display:block;margin-top:4px;padding:3px 6px;border-radius:6px;background:#f1f5f9;color:#475569;font-style:italic;font-weight:500;white-space:normal;text-transform:none;">Catatan: ${this._e(s.catatan)}</small>` : ''}</td>`;
         })).join('');
         return `<div class="pb-scroll"><table class="pb-table pb-steps"><thead><tr>${th}</tr></thead><tbody><tr>${sign}</tr><tr>${nama}</tr></tbody></table></div>`;
     },
