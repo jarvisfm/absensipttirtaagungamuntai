@@ -2119,15 +2119,15 @@ const approvalUI = {
             // [TAMBAHAN] Sub-tab jenis pengajuan di bawah tab utama (aktif di tab "Perlu Diproses").
             const subs = document.createElement('div');
             subs.className = 'ap-subtabs';
-            subs.innerHTML = this.SUBS.map(x => `<button type="button" class="ap-sub" data-sub="${x[0]}"><i class="fas ${x[2]}"></i> ${x[1]} <span class="ap-sub-count" data-subcount="${x[0]}">0</span></button>`).join('');
+            subs.innerHTML = this.SUBS.map(x => `<button type="button" class="ap-fl" data-sub="${x[0]}"><i class="fas ${x[2]}"></i> ${x[1]} <span class="ap-fl-count" data-subcount="${x[0]}">0</span></button>`).join('');
             subs.addEventListener('click', (e) => {
-                const b = e.target.closest('.ap-sub');
+                const b = e.target.closest('.ap-fl');
                 if (!b) return;
                 this._sub[role] = b.dataset.sub;
                 this._applySub(role);
             });
             const emp = document.createElement('div');
-            emp.className = 'ap-sub-empty';
+            emp.className = 'ap-fl-empty';
             emp.style.display = 'none';
             bar2.insertAdjacentElement('afterend', subs);
             subs.insertAdjacentElement('afterend', emp);
@@ -2161,7 +2161,7 @@ const approvalUI = {
         const pg = document.getElementById(`page-approval-${role}`);
         if (!g || !pg) return;
         const subs = pg.querySelector('.ap-subtabs');
-        const emptyEl = pg.querySelector('.ap-sub-empty');
+        const emptyEl = pg.querySelector('.ap-fl-empty');
         const tab = this._tab[role] || 'pending';
         if (subs) subs.style.display = tab === 'pending' ? '' : 'none';
         if (emptyEl) emptyEl.style.display = 'none';
@@ -2182,7 +2182,7 @@ const approvalUI = {
             });
         }
         const sub = this._sub[role] || 'all';
-        if (subs) subs.querySelectorAll('.ap-sub').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+        if (subs) subs.querySelectorAll('.ap-fl').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
 
         const kosong = sub !== 'all' && !cnt[sub];
         if (cardIzin) cardIzin.style.display = (sub === 'cuti' || kosong) ? 'none' : '';
