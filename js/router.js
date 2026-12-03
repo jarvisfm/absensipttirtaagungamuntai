@@ -8,7 +8,7 @@ const router = {
     routes: ['dashboard', 'absensi', 'face-recognition', 'izin', 'jurnal', 'cuti', 
          'approval-asmen', 'approval-manajer', 'approval-direktur', 'profile',
          'admin-dashboard', 'employees', 'karyawan', 'attendance-reports', 'jurnal-reports', 
-         'leave-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer'],
+         'leave-reports', 'out-of-radius-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer'],
     
     init() {
         // Handle navigation clicks
@@ -89,6 +89,7 @@ const router = {
             'attendance-reports': 'Rekap Absensi',
             'jurnal-reports': 'Rekap Jurnal Kerja',
             'leave-reports': 'Rekap Cuti & Izin',
+            'out-of-radius-reports': 'Out of Radius',
             'surat-tugas-approval': 'Approval Surat Tugas',
             'shift-schedule': 'Jadwal Shift',
             'jadwal-jaga-operator': 'Jadwal Jaga Operator',
@@ -224,6 +225,9 @@ const router = {
                 break;
             case 'leave-reports':
                 if (window.initLeaveReports) window.initLeaveReports();
+                break;
+            case 'out-of-radius-reports':
+                if (window.initOutOfRadiusReports) window.initOutOfRadiusReports();
                 break;
             case 'surat-tugas-approval':
                 if (window.initSuratTugasApproval) window.initSuratTugasApproval();
