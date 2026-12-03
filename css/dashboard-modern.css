@@ -24,6 +24,11 @@
     --dm-accent: #5b21b6; --dm-accent-2: #a78bfa;
     --dm-accent-soft: rgba(91, 33, 182, .12); --dm-glow: rgba(67, 56, 202, .6);
 }
+#page-dashboard:has(.welcome-card.pensiun) {
+    --dm-a: #064e3b; --dm-b: #0f766e; --dm-c: #34d399;
+    --dm-accent: #0f766e; --dm-accent-2: #34d399;
+    --dm-accent-soft: rgba(15, 118, 110, .12); --dm-glow: rgba(15, 118, 110, .6);
+}
 
 /* ---------- Hero ---------- */
 #page-dashboard .dashboard-welcome {
@@ -314,3 +319,7 @@
     -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 #page-dashboard .dashboard-welcome .birthday-illustration i { animation: none; }
+
+/* Hero karyawan Pensiun: ucapan selamat purna tugas (menggantikan chip shift) */
+#page-dashboard .dashboard-welcome .welcome-card.pensiun p#welcome-shift { align-items: flex-start; font-size: .84rem; font-weight: 600; line-height: 1.45; }
+#page-dashboard .dashboard-welcome .welcome-card.pensiun p#welcome-shift::before { content: "\f559"; font-weight: 900; }
