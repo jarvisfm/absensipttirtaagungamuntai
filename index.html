@@ -472,6 +472,12 @@
                                 <span>Rekap Cuti & Izin</span>
                             </a>
                         </li>
+                                <li class="nav-item" data-page="out-of-radius-reports">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-location-dot"></i>
+                                <span>Out of Radius</span>
+                            </a>
+                        </li>
                             </ul>
                         </li>
                         <li class="nav-group" data-group="approval">
@@ -3289,6 +3295,39 @@
                     </div>
                 </div>
 
+                <!-- [TAMBAHAN] Admin: Rekap & Approval Absen Luar Radius (js/admin-out-of-radius.js) -->
+                <div class="page" id="page-out-of-radius-reports">
+                    <div class="reports-container">
+                        <div class="reports-header">
+                            <div class="reports-title">
+                                <h2>Absen Luar Radius</h2>
+                                <p>Seluruh laporan absen di luar radius kantor. Admin dapat meninjau dan meng-approve.</p>
+                            </div>
+                            <div class="reports-actions"><button class="btn-secondary" id="btn-oor-admin-refresh"><i
+                                        class="fas fa-rotate"></i><span>Muat Ulang</span></button></div>
+                        </div>
+                        <div class="reports-filters-card">
+                            <div class="reports-filters">
+                                <div class="filter-group"><label>Periode</label><input type="month" id="oor-admin-month"></div>
+                                <div class="filter-group"><label>Nama Karyawan</label><input type="text" id="oor-admin-name" placeholder="Cari nama karyawan..."></div>
+                                <div class="filter-group"><label>Jenis Absen</label><select id="oor-admin-type">
+                                        <option value="">Semua</option>
+                                    </select></div>
+                                <div class="filter-group"><label>Status</label><select id="oor-admin-status">
+                                        <option value="">Semua</option>
+                                        <option value="pending">Menunggu Ditinjau</option>
+                                        <option value="approved">Sudah Ditinjau</option>
+                                        <option value="rejected">Ditolak</option>
+                                    </select></div>
+                            </div>
+                        </div>
+                        <div class="reports-table-card">
+                            <div id="oor-admin-summary" style="display:flex;flex-wrap:wrap;gap:16px;padding:14px 20px;font-size:0.85rem;"></div>
+                            <div id="oor-admin-list"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="page" id="page-leave-reports">
                     <div class="reports-container">
                         <div class="reports-header">
@@ -4814,6 +4853,7 @@
     <script src="js/karyawan.js"></script>
     <script src="js/profile.js"></script>
     <script src="js/admin-reports.js"></script>
+    <script src="js/admin-out-of-radius.js"></script>
     <script src="js/admin-surat-tugas.js"></script>
     <script src="js/admin-approval-modal.js"></script>
     <script src="js/shift-schedule.js"></script>
