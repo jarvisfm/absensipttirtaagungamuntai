@@ -91,8 +91,12 @@ const adminOutOfRadius = {
             .sort((a, b) => (String(b.date || '') + String(b.time || '')).localeCompare(String(a.date || '') + String(a.time || '')));
     },
 
+    _isAdminName(name) {
+        return /^admin\b/i.test(String(name || '').trim());
+    },
+
     _isAdminApproval(r) {
-        return /^admin\b/i.test(String(r.approvedBy || '').trim());
+        return this._isAdminName(r.approvedBy);
     },
 
     render() {
@@ -131,13 +135,14 @@ const adminOutOfRadius = {
                     <div class="ap-note-extra">${byAdmin ? 'Diapprove oleh ' : 'Oleh '}${ui.esc(r.approvedBy)}</div>`;
             } else if (isRejected) {
                 stateHtml = `<span class="ap-state ap-tone-bad"><i class="fas fa-times-circle"></i> Ditolak</span>
-                    <div class="ap-note-extra">Oleh ${ui.esc(r.rejectedBy)}${r.rejectedNote ? ' - ' + ui.esc(r.rejectedNote) : ''}</div>`;
+                    <div class="ap-note-extra" title="${ui.esc((r.rejectedBy || '') + (r.rejectedNote ? ' - ' + r.rejectedNote : ''))}">${this._isAdminName(r.rejectedBy) ? 'Ditolak oleh ' : 'Oleh '}${ui.esc(r.rejectedBy)}${r.rejectedNote ? ' - ' + ui.esc(r.rejectedNote) : ''}. Absen dikosongkan, karyawan diminta absen ulang.</div>`;
             } else {
                 stateHtml = `<span class="ap-state ap-tone-wait"><i class="fas fa-hourglass-half"></i> Menunggu Ditinjau</span>`;
             }
 
             const actionHtml = (!isDone && !isRejected)
-                ? `<button type="button" class="ap-btn ap-btn-success" onclick="adminOutOfRadius.approve('${ui.esc(r.id)}')"><i class="fas fa-check"></i> Approve (Admin)</button>`
+                ? `<button type="button" class="ap-btn ap-btn-danger" onclick="adminOutOfRadius.openRejectModal('${ui.esc(r.id)}')"><i class="fas fa-times"></i> Tolak</button>
+                   <button type="button" class="ap-btn ap-btn-success" onclick="adminOutOfRadius.approve('${ui.esc(r.id)}')"><i class="fas fa-check"></i> Approve (Admin)</button>`
                 : '<span class="ap-muted">-</span>';
 
             const locHtml = `<div class="ap-date-main">${ui.esc(r.date)} &middot; ${ui.esc(r.time)}</div>
@@ -190,6 +195,73 @@ const adminOutOfRadius = {
             console.error('Error approve laporan luar radius (admin):', e);
             toast.error('Terjadi kesalahan');
         }
+    },
+
+    // Tolak laporan sebagai Admin: sesi absen yang dilaporkan DIKOSONGKAN dan
+    // karyawan diminta absen ulang (logika di rejectOutOfRadiusReportData,
+    // Outofradius.gs - tidak ada perubahan backend). Nama penolak disimpan
+    // sebagai "Admin (Nama)".
+    openRejectModal(id) {
+        const report = this.reports.find(r => String(r.id) === String(id));
+        if (!report) return;
+        const esc = v => approvalUI.esc(v);
+
+        const old = document.getElementById('oor-admin-reject-modal');
+        if (old) old.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'oor-admin-reject-modal';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px;';
+        overlay.innerHTML = `
+            <div style="background:#fff;border-radius:12px;max-width:420px;width:100%;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,0.2);">
+                <h3 style="margin:0 0 8px;font-size:1.05rem;">Tolak Absen Luar Radius?</h3>
+                <p style="margin:0 0 12px;font-size:0.85rem;color:var(--text-muted);">
+                    Absen <b>${esc(report.typeLabel)}</b> milik <b>${esc(report.userName)}</b> (${esc(report.date)} ${esc(report.time)})
+                    akan <b>dikosongkan</b> dan karyawan diminta absen kembali.
+                </p>
+                <textarea id="oor-admin-reject-note" rows="3" placeholder="Alasan penolakan (opsional)" style="width:100%;box-sizing:border-box;border:1px solid var(--border-color);border-radius:8px;padding:8px 10px;font-size:0.85rem;resize:vertical;"></textarea>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+                    <button type="button" id="oor-admin-reject-cancel" style="background:#fff;border:1px solid var(--border-color);padding:8px 14px;border-radius:6px;cursor:pointer;font-size:0.85rem;">Batal</button>
+                    <button type="button" id="oor-admin-reject-confirm" style="background:#DC2626;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:600;">Tolak</button>
+                </div>
+            </div>`;
+        document.body.appendChild(overlay);
+
+        const close = () => overlay.remove();
+        document.getElementById('oor-admin-reject-cancel').onclick = close;
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+        document.getElementById('oor-admin-reject-confirm').onclick = async () => {
+            const btn = document.getElementById('oor-admin-reject-confirm');
+            const note = document.getElementById('oor-admin-reject-note').value.trim();
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+            const ok = await this.reject(id, note);
+            if (ok) close(); else { btn.disabled = false; btn.textContent = 'Tolak'; }
+        };
+    },
+
+    async reject(id, catatan) {
+        const currentUser = auth.getCurrentUser();
+        const adminName = `Admin (${currentUser?.name || 'Admin'})`;
+        try {
+            const result = await api.rejectOutOfRadiusReport(id, { name: adminName, role: 'admin' }, catatan);
+            if (result.success) {
+                toast.success('Laporan ditolak, absen dikosongkan. Karyawan diminta absen ulang.');
+                const report = this.reports.find(r => String(r.id) === String(id));
+                if (report) {
+                    report.status = 'rejected';
+                    report.rejectedBy = adminName;
+                    report.rejectedNote = catatan || '';
+                }
+                this.render();
+                return true;
+            }
+            toast.error(result.error || 'Gagal menolak laporan');
+        } catch (e) {
+            console.error('Error menolak laporan luar radius (admin):', e);
+            toast.error('Terjadi kesalahan');
+        }
+        return false;
     }
 };
 
