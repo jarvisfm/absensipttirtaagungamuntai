@@ -125,17 +125,68 @@ const tukarJadwal = {
                 (done.length ? `<h3 class="tj-sec">Riwayat <span>${done.length}</span></h3><div class="tj-list">${done.map(x => this._card(x)).join('')}</div>` : '');
         }
         if (this.tab === 'semua') {
-            return l.semua.length ? `<div class="tj-list">${l.semua.map(x => this._card(x)).join('')}</div>` :
-                '<div class="tj-empty"><i class="fas fa-folder-open"></i><p>Belum ada pengajuan tukar jadwal.</p></div>';
+            return this._batasCard() + (l.semua.length ? `<div class="tj-list">${l.semua.map(x => this._card(x)).join('')}</div>` :
+                '<div class="tj-empty"><i class="fas fa-folder-open"></i><p>Belum ada pengajuan tukar jadwal.</p></div>');
         }
         let head;
         if (c.isOperator) {
-            head = `<button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openForm()"><i class="fas fa-plus"></i> Ajukan Tukar Jadwal</button>`;
+            head = `<button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openForm()"><i class="fas fa-plus"></i> Ajukan Tukar Jadwal</button>` +
+                (c.kuota ? `<div class="tj-note" style="margin-top:12px;"><i class="fas fa-circle-info"></i> Batas tukar jadwal bulan ini: terpakai ${c.kuota.terpakai} dari ${c.kuota.max} pengajuan (sisa ${c.kuota.sisa}).</div>` : '');
         } else {
             head = '<div class="tj-note"><i class="fas fa-circle-info"></i> Pengajuan tukar jadwal hanya untuk petugas operator. Anda tetap bisa melihat pengajuan yang melibatkan Anda di sini.</div>';
         }
         return head + (l.saya.length ? `<div class="tj-list">${l.saya.map(x => this._card(x)).join('')}</div>` :
             '<div class="tj-empty"><i class="fas fa-right-left"></i><p>Belum ada pengajuan tukar jadwal.</p></div>');
+    },
+
+    // [BARU] Teks batas tukar jadwal per bulan (kuota dihitung server).
+    _kuotaText() {
+        const k = this.ctx && this.ctx.kuota;
+        const base = 'Semua jadwal mulai hari ini sampai akhir bulan depan bisa ditukar.';
+        if (!k) return base;
+        return `${base} Batas ${k.max}x pengajuan per bulan (terpakai ${k.terpakai}, sisa ${k.sisa}); pengajuan yang ditolak atau dibatalkan tidak dihitung.`;
+    },
+
+    // [BARU] Kartu pengaturan batas - khusus Admin (tab "Semua Pengajuan").
+    _batasCard() {
+        const k = (this.ctx && this.ctx.kuota) || { max: 2 };
+        if (this._batasDraft == null) this._batasDraft = k.max;
+        return `<div class="tj-note" style="align-items:center;flex-wrap:wrap;">
+            <i class="fas fa-sliders"></i>
+            <div style="flex:1;min-width:220px;"><b>Batas tukar jadwal per petugas per bulan</b><br>
+                Jumlah maksimal pengajuan yang boleh dibuat 1 petugas dalam 1 bulan. Pengajuan yang ditolak atau dibatalkan tidak dihitung.</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="tj-btn" onclick="tukarJadwal.ubahBatas(-1)" title="Kurangi"><i class="fas fa-minus"></i></button>
+                <b id="tj-batas-val" style="min-width:30px;text-align:center;font-size:1.15rem;">${this._batasDraft}</b>
+                <button type="button" class="tj-btn" onclick="tukarJadwal.ubahBatas(1)" title="Tambah"><i class="fas fa-plus"></i></button>
+                <button type="button" class="tj-btn tj-btn-primary" id="tj-batas-simpan" onclick="tukarJadwal.simpanBatas()"><i class="fas fa-floppy-disk"></i> Simpan</button>
+            </div>
+        </div>`;
+    },
+
+    ubahBatas(delta) {
+        const cur = this._batasDraft == null ? ((this.ctx && this.ctx.kuota && this.ctx.kuota.max) || 2) : this._batasDraft;
+        this._batasDraft = Math.min(31, Math.max(1, cur + delta));
+        const el = this._$('tj-batas-val');
+        if (el) el.textContent = this._batasDraft;
+    },
+
+    async simpanBatas() {
+        if (this._busy) return;
+        const v = this._batasDraft;
+        const btn = this._$('tj-batas-simpan');
+        this._busy = true;
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...'; }
+        try {
+            const r = await api.saveTukarJadwalSetting(v);
+            if (!r || !r.success) throw new Error((r && r.error) || 'Gagal menyimpan batas');
+            toast.success(r.message || 'Batas tersimpan.');
+            if (this.ctx) this.ctx.kuota = Object.assign({}, this.ctx.kuota, { max: v, sisa: Math.max(0, v - ((this.ctx.kuota && this.ctx.kuota.terpakai) || 0)) });
+        } catch (e) {
+            toast.error(e.message || 'Gagal menyimpan batas');
+        }
+        this._busy = false;
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-floppy-disk"></i> Simpan'; }
     },
 
     _card(x) {
@@ -363,7 +414,7 @@ const tukarJadwal = {
                     <select id="tj-slot-b" disabled><option value="">Pilih petugas dulu</option></select></div>
                 <div class="tj-fg"><label>Alasan <span class="tj-req">*</span></label>
                     <textarea id="tj-alasan" rows="3" maxlength="500" placeholder="mis. Ada keperluan keluarga di tanggal tersebut"></textarea></div>
-                <div class="tj-note"><i class="fas fa-circle-info"></i> Hanya jadwal hari ini sampai 2 hari ke depan yang bisa ditukar. Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.</div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> <span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.</div>
             </div>
             <div class="tj-mf">
                 <button type="button" class="tj-btn" onclick="tukarJadwal._closeModal()">Batal</button>
@@ -376,10 +427,19 @@ const tukarJadwal = {
             if (!c || !c.success) throw new Error((c && c.error) || 'Gagal memuat jadwal');
             this.ctx = c.data;
             this._mySlots = c.data.mySlots || [];
+            const kn = this._$('tj-kuota-note');
+            if (kn) kn.textContent = this._kuotaText();
             if (!sel) return;
+            const k = c.data.kuota;
+            if (k && k.sisa <= 0) {
+                sel.innerHTML = '<option value="">Batas tukar jadwal bulan ini sudah tercapai</option>';
+                const sb = this._$('tj-submit');
+                if (sb) sb.disabled = true;
+                return;
+            }
             sel.innerHTML = this._mySlots.length
                 ? this._slotOptions(this._mySlots, '-- Pilih jadwal Anda --')
-                : '<option value="">Anda tidak punya jadwal jaga hari ini s/d 2 hari ke depan</option>';
+                : '<option value="">Anda tidak punya jadwal jaga yang bisa ditukar (mulai hari ini s/d akhir bulan depan)</option>';
             if (this._mySlots.length === 1) this.pilihJadwalSaya();
         } catch (e) {
             if (sel) sel.innerHTML = `<option value="">${this._e(e.message || 'Gagal memuat jadwal')}</option>`;
@@ -435,6 +495,10 @@ const tukarJadwal = {
             const r = await api.ajukanTukarJadwal({ partnerId: pid, dateA: a.date, sessA: a.sess, dateB: b.date, sessB: b.sess, alasan });
             if (!r || !r.success) throw new Error((r && r.error) || 'Gagal mengirim pengajuan');
             toast.success(r.message || 'Pengajuan dikirim.');
+            if (this.ctx && this.ctx.kuota) {
+                this.ctx.kuota.terpakai += 1;
+                this.ctx.kuota.sisa = Math.max(0, this.ctx.kuota.max - this.ctx.kuota.terpakai);
+            }
             this._closeModal();
             await this.refresh();
         } catch (e) {
