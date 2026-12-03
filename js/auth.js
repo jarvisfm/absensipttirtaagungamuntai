@@ -1047,6 +1047,7 @@ table.sub td{padding:0 1mm 0 0}
         }
         const p = this.isPensiun();
         document.body.classList.toggle('is-pensiun', p);
+        if (p && typeof dashboard !== 'undefined' && dashboard._applyPensiunHero) dashboard._applyPensiunHero();
         if (p && typeof router !== 'undefined' && !this.PENSIUN_PAGES.includes(router.currentPage)) {
             router.navigate('dashboard');
         }
