@@ -102,6 +102,19 @@ const dashboard = {
         }
     },
 
+    // [TAMBAHAN] Hero dashboard khusus karyawan Pensiun (dipanggil juga dari auth saat status baru terbaca).
+    _applyPensiunHero() {
+        const card = document.querySelector('.welcome-card');
+        if (!card) return;
+        card.classList.add('pensiun');
+        const iconEl = card.querySelector('.welcome-illustration i');
+        if (iconEl) iconEl.className = 'fas fa-award';
+        const shiftEl = document.getElementById('welcome-shift');
+        if (shiftEl) {
+            shiftEl.textContent = 'Selamat memasuki masa pensiun! Terima kasih atas dedikasi dan pengabdian Anda untuk PT Tirta Agung Amuntai.';
+        }
+    },
+
     async updateWelcomeCard() {
         const welcomeCard = document.querySelector('.welcome-card');
         const greetingEl = document.querySelector('.welcome-content h2');
@@ -138,6 +151,12 @@ const dashboard = {
 
         // Update card class for different gradient
         welcomeCard.className = `welcome-card ${className}`;
+
+        // [TAMBAHAN] Karyawan berstatus PENSIUN: tampilan hero dibedakan + ucapan selamat purna tugas.
+        if (auth.isPensiun && auth.isPensiun()) {
+            this._applyPensiunHero();
+            return;
+        }
 
         // Info Shift: SEKARANG diambil dari checkAttendanceAccess() di backend
         // (sumber yang sama dipakai halaman Absensi) - bukan lagi dari
