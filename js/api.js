@@ -1409,6 +1409,9 @@ const api = {
     async batalTukarJadwal(id) {
         return this.request('batalTukarJadwal', { id, ...this._pbAuth() });
     },
+    async saveTukarJadwalSetting(maxPerBulan) {
+        return this.request('saveTukarJadwalSetting', { maxPerBulan, ...this._pbAuth() });
+    },
 
     // ========== PENGAJUAN KGB (js/kgb.js, backend: Kgbpengajuan.gs) ==========
     async getKgbContext() {
