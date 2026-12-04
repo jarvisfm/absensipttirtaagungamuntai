@@ -19,7 +19,27 @@ const sanggahanAbsensi = {
     _bukti: null,                 // { nama, base64, mime, size, previewUrl } - bukti foto yang dipilih
     _sessionsForDate: [], // hasil terakhir dari getAttendanceSessionsForDate(), dipakai submit() buat tau label sesi yang dicentang
 
+    // Dikunci selama ada SPPD pending/disetujui yang masih berlaku (lihat suratTugas.setAktif()).
+    applyLockUI() {
+        const btn = document.getElementById('btn-sanggahan-absensi-trigger');
+        if (!btn) return;
+        const locked = !!(window.suratTugas && suratTugas.hasAktif);
+        btn.disabled = locked;
+        btn.classList.toggle('disabled', locked);
+        const subEl = document.getElementById('sanggahan-absensi-trigger-sub');
+        if (!subEl) return;
+        if (locked) {
+            subEl.textContent = 'Tidak bisa diisi selama SPPD masih diproses/disetujui';
+        } else if (subEl.textContent.indexOf('SPPD') !== -1) {
+            this.refreshBadge();
+        }
+    },
+
     openModal() {
+        if (window.suratTugas && suratTugas.hasAktif) {
+            toast.error('Tidak bisa input Sanggahan Absensi karena SPPD Anda masih diproses/disetujui. Tombol aktif lagi kalau SPPD ditolak.');
+            return;
+        }
         document.getElementById('sa-keterangan').value = '';
         this._bukti = null;
         this._paintBukti();
@@ -549,6 +569,7 @@ const sanggahanAbsensi = {
     async refreshBadge(preFetchedPendingCount) {
         const subEl = document.getElementById('sanggahan-absensi-trigger-sub');
         if (!subEl) return;
+        if (window.suratTugas && suratTugas.hasAktif) return; // teks kunci SPPD tidak ditimpa
 
         if (typeof preFetchedPendingCount === 'number') {
             subEl.textContent = preFetchedPendingCount > 0
