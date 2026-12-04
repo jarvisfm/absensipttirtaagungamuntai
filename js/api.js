@@ -1279,6 +1279,9 @@ const api = {
     async getKaryawanList() {
         return this.request('getKaryawanList', {});
     },
+    async getExportKaryawanLengkap() {
+        return this.request('getExportKaryawanLengkap', {});
+    },
     async getKaryawanDetail(id) {
         return this.request('getKaryawanDetail', { id });
     },
