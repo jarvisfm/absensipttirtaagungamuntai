@@ -88,15 +88,16 @@ const spk = {
     applyLockUI() {
         const btn = document.getElementById('btn-spk-trigger');
         if (!btn) return;
-        const locked = this.hasPendingToday;
+        const sppdAktif = !!(window.suratTugas && suratTugas.hasAktif);
+        const locked = this.hasPendingToday || sppdAktif;
         btn.disabled = locked;
         btn.classList.toggle('disabled', locked);
         const subEl = btn.querySelector('small');
         if (subEl) {
             if (!subEl.dataset.defaultText) subEl.dataset.defaultText = subEl.textContent;
-            subEl.textContent = locked
+            subEl.textContent = this.hasPendingToday
                 ? 'Menunggu approval admin - SPK hari ini sudah diajukan'
-                : subEl.dataset.defaultText;
+                : (sppdAktif ? 'Tidak bisa diisi selama SPPD masih diproses/disetujui' : subEl.dataset.defaultText);
         }
     },
 
@@ -143,6 +144,10 @@ const spk = {
     },
 
     openModal() {
+        if (window.suratTugas && suratTugas.hasAktif) {
+            toast.error('Tidak bisa input SPK karena SPPD Anda masih diproses/disetujui. Tombol aktif lagi kalau SPPD ditolak.');
+            return;
+        }
         // Sudah ada SPK untuk HARI INI yang menunggu approval Admin - tombolnya
         // sudah dinonaktifkan lewat applyLockUI(), ini jaga-jaga kalau masih ke-klik.
         if (this.hasPendingToday) {
