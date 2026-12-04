@@ -320,6 +320,12 @@ const permintaanBarang = {
                 <div><label>Satuan *</label><input type="text" class="pb-i-satuan" placeholder="Pcs, Unit, Meter..."></div>
                 <div><label>Spesifikasi / Merek</label><input type="text" class="pb-i-spek"></div>
                 <div><label>Keterangan</label><input type="text" class="pb-i-ket"></div>
+                <div class="pb-span2 pb-foto-box"><label>Foto Barang (opsional)</label>
+                    <div class="pb-foto-row">
+                        <label class="pb-btn pb-btn-sm pb-foto-pick"><i class="fas fa-camera"></i> Pilih Foto
+                            <input type="file" accept="image/*" class="pb-i-fotofile" style="display:none" onchange="permintaanBarang.pilihFoto(${id}, this)"></label>
+                        <span class="pb-foto-prev" id="pb-foto-prev-${id}"></span>
+                    </div></div>
             </div>
             <div class="pb-hint" id="pb-hint-${id}"></div>`;
         box.appendChild(div);
@@ -329,8 +335,115 @@ const permintaanBarang = {
             div.querySelector('.pb-i-satuan').value = pre.satuan || '';
             div.querySelector('.pb-i-spek').value = pre.spesifikasi || '';
             div.querySelector('.pb-i-ket').value = pre.keterangan || '';
+            if (pre.fotoId) { div._fotoId = pre.fotoId; this._renderFotoPrev(id); }
         }
         this._renumber();
+    },
+
+    // ── Foto barang (maks 1 MB - kalau lebih besar otomatis dikompres) ──
+    _fotoUrl(fotoId, lebar) {
+        return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fotoId) + '&sz=w' + (lebar || 1600);
+    },
+
+    _renderFotoPrev(id) {
+        const el = document.getElementById('pb-item-' + id);
+        const box = document.getElementById('pb-foto-prev-' + id);
+        if (!el || !box) return;
+        const src = el._fotoData || (el._fotoId ? this._fotoUrl(el._fotoId, 200) : '');
+        box.innerHTML = src
+            ? `<img src="${src}" alt="Foto barang" class="pb-foto-thumb" onclick="permintaanBarang.lihatFoto(${id})">
+               <button type="button" class="pb-icon-btn" title="Hapus foto" onclick="permintaanBarang.hapusFoto(${id})"><i class="fas fa-xmark"></i></button>`
+            : '';
+    },
+
+    hapusFoto(id) {
+        const el = document.getElementById('pb-item-' + id);
+        if (!el) return;
+        el._fotoData = ''; el._fotoId = '';
+        const inp = el.querySelector('.pb-i-fotofile'); if (inp) inp.value = '';
+        this._renderFotoPrev(id);
+    },
+
+    lihatFoto(id) {
+        const el = document.getElementById('pb-item-' + id);
+        if (!el) return;
+        this._bukaFoto(el._fotoData || this._fotoUrl(el._fotoId, 1600));
+    },
+
+    _bukaFoto(src) {
+        this._tutupFoto();
+        const ov = document.createElement('div');
+        ov.id = 'pb-foto-ov';
+        ov.className = 'pb-overlay pb-overlay-top pb-foto-ov';
+        ov.onclick = () => this._tutupFoto();
+        ov.innerHTML = `<div class="pb-foto-view" onclick="event.stopPropagation()">
+            <button type="button" class="pb-foto-close" title="Tutup" onclick="permintaanBarang._tutupFoto()"><i class="fas fa-xmark"></i></button>
+            <img src="${src}" alt="Foto barang"></div>`;
+        document.body.appendChild(ov);
+    },
+
+    lihatFotoDetail(i) {
+        const it = this.detail && this.detail.items && this.detail.items[i];
+        if (it && it.fotoId) this._bukaFoto(this._fotoUrl(it.fotoId, 1600));
+    },
+
+    _tutupFoto() {
+        document.getElementById('pb-foto-ov')?.remove();
+    },
+
+    // Kompres gambar sampai <= 1 MB (perkecil sisi terpanjang & turunkan kualitas JPEG)
+    _kompresFoto(file) {
+        const BATAS = 1024 * 1024;
+        return new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onerror = () => reject(new Error('Gagal membaca foto'));
+            fr.onload = () => {
+                const asli = fr.result;
+                const img = new Image();
+                img.onerror = () => reject(new Error('File bukan gambar yang valid'));
+                img.onload = () => {
+                    // Gambar kecil & jenis aman -> pakai apa adanya
+                    if (file.size <= BATAS && /^data:image\/(jpeg|png|webp)/.test(asli)) { resolve(asli); return; }
+                    let sisi = Math.min(1600, Math.max(img.width, img.height));
+                    let hasil = '';
+                    for (let t = 0; t < 8; t++) {
+                        const sk = Math.min(1, sisi / Math.max(img.width, img.height));
+                        const c = document.createElement('canvas');
+                        c.width = Math.max(1, Math.round(img.width * sk));
+                        c.height = Math.max(1, Math.round(img.height * sk));
+                        const ctx = c.getContext('2d');
+                        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                        ctx.drawImage(img, 0, 0, c.width, c.height);
+                        for (const q of [0.85, 0.7, 0.55, 0.4]) {
+                            hasil = c.toDataURL('image/jpeg', q);
+                            if (Math.ceil((hasil.length - 23) * 3 / 4) <= BATAS) { resolve(hasil); return; }
+                        }
+                        sisi = Math.round(sisi * 0.75);
+                    }
+                    reject(new Error('Foto terlalu besar, gunakan foto lain'));
+                };
+                img.src = asli;
+            };
+            fr.readAsDataURL(file);
+        });
+    },
+
+    async pilihFoto(id, input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (!/^image\//.test(file.type)) { toast.error('File harus berupa gambar.'); input.value = ''; return; }
+        const el = document.getElementById('pb-item-' + id);
+        if (!el) return;
+        const box = document.getElementById('pb-foto-prev-' + id);
+        if (box) box.innerHTML = '<small><i class="fas fa-spinner fa-spin"></i> Memproses foto...</small>';
+        try {
+            el._fotoData = await this._kompresFoto(file);
+            el._fotoId = '';
+        } catch (e) {
+            toast.error(e.message || 'Gagal memproses foto');
+        }
+        input.value = '';
+        this._renderFotoPrev(id);
     },
 
     removeItem(id) {
@@ -405,7 +518,10 @@ const permintaanBarang = {
             const satuan = el.querySelector('.pb-i-satuan').value.trim();
             if (nama || el.querySelector('.pb-i-jumlah').value || satuan) ada++;
             if (nama && satuan && jumlah > 0) {
-                items.push({ nama, jumlah, satuan, spesifikasi: el.querySelector('.pb-i-spek').value.trim(), keterangan: el.querySelector('.pb-i-ket').value.trim() });
+                const it = { nama, jumlah, satuan, spesifikasi: el.querySelector('.pb-i-spek').value.trim(), keterangan: el.querySelector('.pb-i-ket').value.trim() };
+                if (el._fotoData) it.fotoData = el._fotoData;
+                else if (el._fotoId) it.fotoId = el._fotoId;
+                items.push(it);
             }
         });
         if (!items.length) { toast.error('Isi minimal 1 barang lengkap (nama, jumlah, satuan).'); return; }
@@ -529,7 +645,7 @@ const permintaanBarang = {
         const ov = document.getElementById('pb-overlay');
         if (!ov) return;
         const p = this.detail;
-        const items = p.items.map((it, i) => `<tr><td>${i + 1}</td><td>${this._e(it.nama)}${it.spesifikasi ? `<small>${this._e(it.spesifikasi)}</small>` : ''}</td>
+        const items = p.items.map((it, i) => `<tr><td>${i + 1}</td><td>${this._e(it.nama)}${it.spesifikasi ? `<small>${this._e(it.spesifikasi)}</small>` : ''}${it.fotoId ? `<small><a href="#" class="pb-foto-link" onclick="permintaanBarang.lihatFotoDetail(${i});return false;"><i class="fas fa-image"></i> foto</a></small>` : ''}</td>
             <td class="c">${this._e(it.jumlah)}</td><td class="c">${this._e(it.satuan)}</td><td>${this._e(it.keterangan || '')}</td></tr>`).join('');
         const catatan = p.status === 'Ditolak' && p.catatan
             ? `<div class="pb-alert pb-alert-err"><i class="fas fa-circle-xmark"></i> Alasan penolakan: ${this._e(p.catatan)}</div>` : '';
