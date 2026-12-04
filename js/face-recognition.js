@@ -1313,14 +1313,88 @@ const faceRecognition = {
             if (!file) { input.value = ''; return; }
         }
         const reader = new FileReader();
-        reader.onload = (e) => {
-            this._outOfRadiusPhoto = e.target.result; // base64 data URL
+        reader.onload = async (e) => {
+            // Watermark (nama, waktu, koordinat, alamat, jarak dari kantor) ditanam
+            // langsung ke dalam piksel foto. Kalau gagal, pakai foto aslinya.
+            let hasil = e.target.result;
+            try { hasil = await this._watermarkFotoLuarRadius(hasil); } catch (err) { console.warn('Watermark foto gagal:', err); }
+            this._outOfRadiusPhoto = hasil; // base64 data URL
             const preview = document.getElementById('out-of-radius-photo-preview');
             const img = document.getElementById('out-of-radius-photo-img');
             if (img) img.src = this._outOfRadiusPhoto;
             if (preview) preview.style.display = 'block';
         };
         reader.readAsDataURL(file);
+    },
+
+    // Tanam watermark ke foto dokumentasi luar radius (di dalam gambar, bukan overlay).
+    async _watermarkFotoLuarRadius(dataUrl) {
+        const img = await new Promise((res, rej) => {
+            const im = new Image();
+            im.onload = () => res(im);
+            im.onerror = () => rej(new Error('gambar tidak bisa dibaca'));
+            im.src = dataUrl;
+        });
+        const user = (typeof auth !== 'undefined' && auth.getCurrentUser) ? auth.getCurrentUser() : null;
+        const ctxR = this._outOfRadiusContext || {};
+        const pos = this.position && this.position.coords;
+        const lat = pos ? pos.latitude : ctxR.userLat;
+        const lng = pos ? pos.longitude : ctxR.userLng;
+
+        // Alamat: maksimal tunggu 3 detik supaya foto tidak tertahan
+        let alamat = '';
+        if (lat != null && lng != null) {
+            alamat = await Promise.race([
+                this._reverseGeocode(lat, lng),
+                new Promise(r => setTimeout(() => r(''), 3000))
+            ]);
+        }
+
+        const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+        const cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        const g = cv.getContext('2d');
+        g.drawImage(img, 0, 0, W, H);
+
+        const fs = Math.max(12, Math.round(Math.min(W, H) / 34));
+        const pad = Math.round(fs * 0.7);
+        const lh = Math.round(fs * 1.3);
+        const maxW = W - pad * 2;
+        g.font = `${fs}px sans-serif`;
+
+        const wrap = (txt) => {
+            const out = []; let line = '';
+            String(txt).split(/\s+/).forEach(w => {
+                const t = line ? line + ' ' + w : w;
+                if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else { line = t; }
+            });
+            if (line) out.push(line);
+            return out;
+        };
+
+        const waktu = new Date().toLocaleString('id-ID', {
+            weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+        });
+        const baris = [];
+        baris.push({ t: 'ABSEN LUAR RADIUS' + (user && user.name ? ' - ' + user.name : ''), b: true });
+        baris.push({ t: waktu });
+        if (lat != null && lng != null) {
+            baris.push({ t: `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` + (pos && pos.accuracy ? ` (±${Math.round(pos.accuracy)}m)` : '') });
+        }
+        if (alamat) wrap(alamat).slice(0, 3).forEach(t => baris.push({ t }));
+        if (ctxR.distance != null && ctxR.nearest && ctxR.nearest.nama) baris.push({ t: `${ctxR.distance}m dari ${ctxR.nearest.nama}` });
+
+        const tinggi = baris.length * lh + pad * 1.4;
+        g.fillStyle = 'rgba(0,0,0,0.55)';
+        g.fillRect(0, H - tinggi, W, tinggi);
+        g.fillStyle = '#fff';
+        g.textBaseline = 'top';
+        baris.forEach((b, i) => {
+            g.font = `${b.b ? 'bold ' : ''}${fs}px sans-serif`;
+            g.fillText(b.t, pad, H - tinggi + pad * 0.7 + i * lh, maxW);
+        });
+        return this._jpegMaks(cv, 0.85);
     },
 
     removeOutOfRadiusPhoto() {
