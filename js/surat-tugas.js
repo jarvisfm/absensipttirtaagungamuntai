@@ -17,6 +17,17 @@ const suratTugas = {
         this.applyLockUI();
     },
 
+    // true selama ada SPPD berstatus pending/disetujui yang masih berlaku.
+    // Selama true, tombol Input SPK & Sanggahan Absensi dikunci; kalau SPPD
+    // ditolak (atau sudah lewat) tombolnya menyala kembali.
+    hasAktif: false,
+
+    setAktif(aktif) {
+        this.hasAktif = !!aktif;
+        if (window.spk && spk.applyLockUI) spk.applyLockUI();
+        if (window.sanggahanAbsensi && sanggahanAbsensi.applyLockUI) sanggahanAbsensi.applyLockUI();
+    },
+
     // Satu-satunya tempat yang mengatur tampilan tombol Input SPPD:
     // dikunci kalau sedang Izin/Cuti ATAU masih ada SPPD yang menunggu approval.
     applyLockUI() {
@@ -242,6 +253,7 @@ const suratTugas = {
                 document.getElementById('modal-surat-tugas').style.display = 'none';
                 // Kunci tombol Input SPPD sampai admin memutuskan.
                 this.setPending(true);
+                this.setAktif(true);
                 // Refresh halaman Absensi supaya banner "Dinas Luar" langsung
                 // kelihatan kalau hari ini termasuk dalam rentangnya.
                 if (window.absensi && typeof absensi.init === 'function') {
