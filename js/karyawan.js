@@ -69,8 +69,8 @@ const karyawanManager = {
     },
 
     // ========== EXPORT EXCEL (Data Karyawan) ==========
-    // Isi: Profil, Kekaryawanan (hanya yang tampil di user), Keluarga, Akun
-    // (username saja - password TIDAK pernah diekspor) dan Pendidikan.
+    // Isi: Profil, Kekaryawanan (hanya yang tampil di user), Keluarga dan
+    // Pendidikan. Data akun (username/password) TIDAK diekspor.
     // Mengikuti filter/pencarian yang sedang aktif di tabel.
     _ensureXlsxLib() {
         if (typeof XLSX !== 'undefined') return Promise.resolve();
@@ -157,9 +157,7 @@ const karyawanManager = {
                     'Nama Ayah': txt(ayah && ayah.nama),
                     'Nama Ibu': txt(ibu && ibu.nama),
                     'Jumlah Anak': anak.length,
-                    'Nama Anak': anak.map((a, n) => (n + 1) + '. ' + (a.nama || '')).join('; '),
-                    // --- Akun (password tidak diekspor) ---
-                    'Username': txt(p.username)
+                    'Nama Anak': anak.map((a, n) => (n + 1) + '. ' + (a.nama || '')).join('; ')
                 };
             });
 
