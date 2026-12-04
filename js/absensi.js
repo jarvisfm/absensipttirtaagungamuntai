@@ -52,6 +52,15 @@ const absensi = {
             const effectiveId = user.employeeId || user.id;
             const res = await api.getSuratTugas(effectiveId);
             const hasPending = res.success && (res.data || []).some(st => st.status === 'pending');
+            if (res.success && window.suratTugas) {
+                const hariIni = (typeof dateTime !== 'undefined' && dateTime.getLocalDate) ? dateTime.getLocalDate() : new Date().toISOString().split('T')[0];
+                suratTugas.setAktif((res.data || []).some(st => {
+                    const s = st.status || 'pending';
+                    if (s !== 'pending' && s !== 'approved') return false;
+                    const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(st.tanggalSelesai || st.tanggalMulai || ''));
+                    return s === 'pending' || !m || m[1] >= hariIni;
+                }));
+            }
             if (navBadge) navBadge.style.display = hasPending ? '' : 'none';
             if (shiftBadge) shiftBadge.style.display = hasPending ? 'inline-flex' : 'none';
             if (window.suratTugas) suratTugas.setPending(hasPending);
@@ -314,7 +323,10 @@ const absensi = {
     // Kunci tombol Input SPPD langsung begitu data halaman datang (tanpa
     // menunggu jeda acak badge di bawah) supaya tidak sempat ke-klik dobel.
     Promise.resolve(pageDataPromise).then(pd => {
-        if (pd && pd.pending && window.suratTugas) suratTugas.setPending(pd.pending.suratTugas > 0);
+        if (pd && pd.pending && window.suratTugas) {
+            suratTugas.setPending(pd.pending.suratTugas > 0);
+            if (typeof pd.pending.suratTugasAktif === 'boolean') suratTugas.setAktif(pd.pending.suratTugasAktif);
+        }
     }).catch(() => {});
     // [TAMBAHAN] Tombol Input SPK dinonaktifkan selama ada SPK pending untuk
     // HARI INI - lihat spk.refreshLock() di spk.js. Angka pending SPK dipakai
