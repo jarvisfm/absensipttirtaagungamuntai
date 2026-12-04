@@ -1954,6 +1954,26 @@ const adminReports = {
     closeOutOfRadiusNote() {
         const modal = document.getElementById('modal-out-of-radius-view');
         if (modal) modal.style.display = 'none';
+        this.tutupPreviewOorFoto();
+    },
+
+    // [TAMBAHAN] Preview foto luar radius (klik thumbnail di modal catatan) - modal penuh di atas modal catatan.
+    previewOorFoto() {
+        const img = document.getElementById('oorn-photo-img');
+        if (!img || !img.src) return;
+        this.tutupPreviewOorFoto();
+        const ov = document.createElement('div');
+        ov.id = 'oorn-lightbox';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10600;background:rgba(15,23,42,.82);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out;';
+        ov.innerHTML = '<button type="button" aria-label="Tutup" style="position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:12px;border:none;background:rgba(255,255,255,.18);color:#fff;font-size:1.1rem;cursor:pointer;"><i class="fas fa-xmark"></i></button>'
+            + '<img alt="Foto luar radius" style="max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#fff;">';
+        ov.querySelector('img').src = img.src;
+        ov.addEventListener('click', () => this.tutupPreviewOorFoto());
+        document.body.appendChild(ov);
+    },
+    tutupPreviewOorFoto() {
+        const o = document.getElementById('oorn-lightbox');
+        if (o) o.remove();
     },
 
     // Tampilkan catatan absen-luar-wilayah di modal view-only bersama
