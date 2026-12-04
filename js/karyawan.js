@@ -59,12 +59,157 @@ const karyawanManager = {
 
     bindEvents() {
         document.getElementById('btn-add-karyawan')?.addEventListener('click', () => this.openModal());
+        document.getElementById('btn-export-karyawan')?.addEventListener('click', () => this.exportExcel());
 
         document.getElementById('karyawan-search')?.addEventListener('input', () => this.renderTable());
         document.getElementById('karyawan-status-filter')?.addEventListener('change', () => this.renderTable());
         document.getElementById('karyawan-jenis-filter')?.addEventListener('change', () => this.renderTable());
         document.getElementById('karyawan-role-filter')?.addEventListener('change', () => this.renderTable());
         document.getElementById('karyawan-unit-filter')?.addEventListener('change', () => this.renderTable());
+    },
+
+    // ========== EXPORT EXCEL (Data Karyawan) ==========
+    // Isi: Profil, Kekaryawanan (hanya yang tampil di user), Keluarga, Akun
+    // (username saja - password TIDAK pernah diekspor) dan Pendidikan.
+    // Mengikuti filter/pencarian yang sedang aktif di tabel.
+    _ensureXlsxLib() {
+        if (typeof XLSX !== 'undefined') return Promise.resolve();
+        if (this._xlsxLoadPromise) return this._xlsxLoadPromise;
+        this._xlsxLoadPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+            script.onload = () => resolve();
+            script.onerror = () => { this._xlsxLoadPromise = null; reject(new Error('Gagal memuat pustaka pembuat Excel.')); };
+            document.head.appendChild(script);
+        });
+        return this._xlsxLoadPromise;
+    },
+
+    async exportExcel() {
+        const btn = document.getElementById('btn-export-karyawan');
+        const label = btn ? btn.querySelector('span') : null;
+        const labelAsli = label ? label.textContent : '';
+        if (btn) { btn.disabled = true; if (label) label.textContent = 'Menyiapkan...'; }
+        try {
+            const rows = this.getFiltered();
+            if (!rows.length) {
+                if (window.toast) toast.show('Tidak ada data karyawan untuk diekspor', 'warning');
+                return;
+            }
+            const [, extra] = await Promise.all([this._ensureXlsxLib(), api.getExportKaryawanLengkap()]);
+            if (!extra || !extra.success) throw new Error((extra && extra.error) || 'Gagal mengambil data keluarga & pendidikan');
+
+            const keluargaMap = {}, pendidikanMap = {};
+            (extra.data.keluarga || []).forEach(k => { (keluargaMap[k.karyawanId] = keluargaMap[k.karyawanId] || []).push(k); });
+            (extra.data.pendidikan || []).forEach(r => { (pendidikanMap[r.userId] = pendidikanMap[r.userId] || []).push(r); });
+            const urutJenjang = { 'SD': 1, 'SMP': 2, 'SLTP': 2, 'SMA': 3, 'SLTA': 3, 'SMK': 4, 'STM': 5, 'D3': 6, 'D4': 7, 'S1': 8, 'S2': 9, 'S3': 10 };
+
+            const statusLabel = { AKTIF: 'Aktif', PENSIUN: 'Pensiun', NONAKTIF: 'Non Aktif' };
+            const roleLabel = { staff: 'Staff', asmen: 'Asmen', manajer: 'Manajer', direktur: 'Direktur' };
+            // Tanggal ISO (yyyy-mm-dd) -> dd/mm/yyyy; nilai lain dibiarkan apa adanya
+            const tgl = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? this._formatTanggalID(String(v).slice(0, 10)) : (v || '');
+            // Field angka panjang (NIK, KTP, NPWP, no. telp) dipaksa jadi teks supaya tidak jadi 1.23E+15
+            const txt = v => (v === null || v === undefined) ? '' : String(v);
+
+            const sheetKaryawan = rows.map((p, i) => {
+                const kel = keluargaMap[String(p.id)] || [];
+                const pasangan = kel.find(k => k.tipe === 'pasangan');
+                const ayah = kel.find(k => k.tipe === 'ayah');
+                const ibu = kel.find(k => k.tipe === 'ibu');
+                const anak = kel.filter(k => k.tipe === 'anak');
+                return {
+                    'No': i + 1,
+                    // --- Profil ---
+                    'NIK': txt(p.nik),
+                    'Nama': txt(p.nama),
+                    'Jenis Kelamin': txt(p.jenisKelamin),
+                    'Status Pernikahan': txt(p.statusPernikahan),
+                    'Tempat Lahir': txt(p.tempatLahir),
+                    'Tanggal Lahir': tgl(p.tanggalLahir),
+                    'Golongan Darah': txt(p.golonganDarah),
+                    'No. Telepon': txt(p.noTelp),
+                    'NPWP': txt(p.npwp),
+                    'No. KTP': txt(p.ktp),
+                    'BPJS Kesehatan': txt(p.bpjsKesehatan),
+                    'BPJS Ketenagakerjaan': txt(p.bpjsKetenagakerjaan),
+                    'Dapenma': txt(p.dapenma),
+                    'SIM Kendaraan': txt(p.simKendaraan),
+                    'Email': txt(p.email),
+                    'Agama': txt(p.agama),
+                    'Alamat Rumah': txt(p.alamatRumah),
+                    // --- Kekaryawanan ---
+                    'Status Pekerjaan': txt(p.statusPekerjaan),
+                    'Status Karyawan': statusLabel[String(p.statusKaryawan || 'AKTIF').toUpperCase()] || txt(p.statusKaryawan),
+                    'Pendidikan': txt(p.pendidikan),
+                    'Jabatan': txt(p.jabatan),
+                    'Unit Wilayah': txt(p.unitWilayah),
+                    'Bagian': txt(p.bagian),
+                    'Role': roleLabel[String(p.role || 'staff').toLowerCase()] || txt(p.role),
+                    'Sub Bidang / Seksi': txt(p.subBidang),
+                    'Pangkat': txt(p.pangkat),
+                    'Golongan': txt(p.golongan),
+                    'Terhitung Mulai': tgl(p.terhitungMulai),
+                    'Masa Kerja': txt(p.masaKerja),
+                    'Tahun Pensiun': txt(p.tahunPensiun),
+                    'Jenis Jadwal': txt(p.shift),
+                    // --- Keluarga ---
+                    'Nama Pasangan': txt(pasangan && pasangan.nama),
+                    'Nama Ayah': txt(ayah && ayah.nama),
+                    'Nama Ibu': txt(ibu && ibu.nama),
+                    'Jumlah Anak': anak.length,
+                    'Nama Anak': anak.map((a, n) => (n + 1) + '. ' + (a.nama || '')).join('; '),
+                    // --- Akun (password tidak diekspor) ---
+                    'Username': txt(p.username)
+                };
+            });
+
+            const sheetPendidikan = [];
+            rows.forEach(p => {
+                const list = (pendidikanMap[String(p.id)] || []).slice().sort((a, b) =>
+                    (urutJenjang[String(a.jenjang).toUpperCase()] || 99) - (urutJenjang[String(b.jenjang).toUpperCase()] || 99));
+                list.forEach(r => {
+                    sheetPendidikan.push({
+                        'No': sheetPendidikan.length + 1,
+                        'NIK': txt(p.nik),
+                        'Nama': txt(p.nama),
+                        'Jenjang': txt(r.jenjang),
+                        'Jurusan': txt(r.jurusan),
+                        'Nama Sekolah / Institusi': txt(r.namaSekolah),
+                        'Nomor Ijazah': txt(r.nomorIjazah),
+                        'Tahun Lulus': txt(r.tahunLulus),
+                        'Tanggal Lulus': tgl(r.tanggalLulus),
+                        'Gelar Depan': txt(r.gelarDepan),
+                        'Gelar Belakang': txt(r.gelarBelakang)
+                    });
+                });
+            });
+
+            const buatSheet = (data, kolomKosong) => {
+                const ws = data.length ? XLSX.utils.json_to_sheet(data) : XLSX.utils.aoa_to_sheet([kolomKosong]);
+                const headers = data.length ? Object.keys(data[0]) : kolomKosong;
+                ws['!cols'] = headers.map(h => {
+                    let w = String(h).length;
+                    data.forEach(r => { w = Math.max(w, String(r[h] == null ? '' : r[h]).length); });
+                    return { wch: Math.min(Math.max(w + 2, 6), 45) };
+                });
+                return ws;
+            };
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, buatSheet(sheetKaryawan, ['No', 'NIK', 'Nama']), 'Data Karyawan');
+            XLSX.utils.book_append_sheet(wb, buatSheet(sheetPendidikan,
+                ['No', 'NIK', 'Nama', 'Jenjang', 'Jurusan', 'Nama Sekolah / Institusi', 'Nomor Ijazah', 'Tahun Lulus', 'Tanggal Lulus', 'Gelar Depan', 'Gelar Belakang']), 'Riwayat Pendidikan');
+
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            XLSX.writeFile(wb, `Data_Karyawan_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.xlsx`);
+            if (window.toast) toast.show(`${rows.length} karyawan berhasil diekspor`, 'success');
+        } catch (e) {
+            console.error('Export karyawan gagal:', e);
+            if (window.toast) toast.show(e.message || 'Gagal export Excel', 'error');
+        } finally {
+            if (btn) { btn.disabled = false; if (label) label.textContent = labelAsli; }
+        }
     },
 
     getFiltered() {
