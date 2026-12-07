@@ -103,7 +103,7 @@ const adminOutOfRadius = {
         const container = document.getElementById('oor-admin-list');
         if (!container || !window.approvalUI) return;
         const ui = approvalUI;
-        container.classList.add('ap-list');
+        container.classList.add('izin-list', 'ap-list');
 
         const rows = this._filtered();
 
