@@ -698,31 +698,10 @@ const adminReports = {
             this.leaveQuota[String(emp.id)] = { pakai: totalPakai, sisa: Math.max(0, sisa) };
         });
 
-        // Notif "kuota Izin Harian terlewati" ke admin - pola sama persis
-        // dengan notif kuota cuti tahunan di atas (sekali per sesi per
-        // karyawan+tahun, lewat sessionStorage). izinHarianTotalByUser &
-        // KUOTA_IZIN_HARIAN sudah dihitung lebih awal (lihat sebelum
-        // this.leaveData di atas).
-        let warnedSetIzinHarian = new Set();
-        try {
-            warnedSetIzinHarian = new Set(JSON.parse(sessionStorage.getItem('izinHarianQuotaWarned') || '[]'));
-        } catch (e) {
-            warnedSetIzinHarian = new Set();
-        }
-        employees.forEach(emp => {
-            const totalPakai = izinHarianTotalByUser[String(emp.id)] || 0;
-            if (totalPakai > KUOTA_IZIN_HARIAN) {
-                const warnKey = `${emp.id}-${tahunIniIzinHarian}`;
-                if (!warnedSetIzinHarian.has(warnKey)) {
-                    const nama = emp.name || emp.nama || 'Karyawan';
-                    toast.warning(`⚠️ Izin Harian ${nama} sudah ${totalPakai} hari, melewati kuota ${KUOTA_IZIN_HARIAN} hari/tahun.`);
-                    warnedSetIzinHarian.add(warnKey);
-                }
-            }
-        });
-        try {
-            sessionStorage.setItem('izinHarianQuotaWarned', JSON.stringify([...warnedSetIzinHarian]));
-        } catch (e) { /* abaikan kalau sessionStorage penuh/tidak tersedia */ }
+        // [DIHAPUS] Toast "Izin Harian ... melewati kuota" untuk admin - menumpuk di
+        // layar kalau banyak karyawan. Info yang sama sekarang hanya tampil di
+        // keterangan baris Izin Harian milik karyawan bersangkutan (overQuotaNote
+        // di atas: "Sudah N hari (lebih dari kuota 2 hari/tahun)").
     },
 
     /**
