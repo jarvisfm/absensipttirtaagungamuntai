@@ -419,7 +419,7 @@ const tukarJadwal = {
                     <select id="tj-slot-b" disabled><option value="">Pilih petugas dulu</option></select></div>
                 <div class="tj-fg"><label>Alasan <span class="tj-req">*</span></label>
                     <textarea id="tj-alasan" rows="3" maxlength="500" placeholder="mis. Ada keperluan keluarga di tanggal tersebut"></textarea></div>
-                <div class="tj-note"><i class="fas fa-circle-info"></i> <span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.${harian ? ' <b>Tukar Jadwal Harian:</b> setelah rekan Anda menerima, ia memilih sendiri 1 jadwal jaganya yang lain (hutang jadwal) yang juga Anda ambil - jadi Anda menggantikan 2 jadwal rekan, rekan menggantikan 1 jadwal Anda.' : ''}</div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> <div><span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.${harian ? ' <b>Tukar Jadwal Harian:</b> setelah rekan Anda menerima, ia memilih sendiri 1 jadwal jaganya yang lain (hutang jadwal) yang juga Anda ambil - jadi Anda menggantikan 2 jadwal rekan, rekan menggantikan 1 jadwal Anda.' : ''}</div></div>
             </div>
             <div class="tj-mf">
                 <button type="button" class="tj-btn" onclick="tukarJadwal._closeModal()">Batal</button>
