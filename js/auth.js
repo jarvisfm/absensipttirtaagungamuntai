@@ -47,6 +47,16 @@ const auth = {
     _visibilityHandler: null,
 
     init() {
+    // [PERBAIKAN PWA] Pasang handler form login PALING AWAL, sebelum pemulihan
+    // sesi di bawah. Sebelumnya, kalau pemulihan sesi/tampilan melempar error
+    // (mis. file JS campuran versi lama-baru dari cache PWA), handler ini tidak
+    // pernah terpasang sehingga klik "Login" memicu submit bawaan browser =
+    // halaman cuma ter-refresh tanpa pesan apa pun.
+    const loginFormEarly = document.getElementById('login-form');
+    if (loginFormEarly) {
+        loginFormEarly.addEventListener('submit', (e) => this.handleLogin(e));
+    }
+    try {
     const session = storage.get('session');
     if (session && session.id && session.role && !this.isSessionExpired(session)) {
         if (this._isIdleTimedOut()) {
@@ -69,12 +79,14 @@ const auth = {
         this.showLogin();
     }
     this._startIdleTracking();
-
-        // Login form handler
-        const loginForm = document.getElementById('login-form');
-        if (loginForm) {
-            loginForm.addEventListener('submit', (e) => this.handleLogin(e));
-        }
+    } catch (err) {
+        // Sesi tersimpan/tampilan gagal dipulihkan -> buang sesi lama & tampilkan
+        // layar login dengan pesan yang jelas, bukan diam-diam.
+        console.error('Gagal memulihkan sesi/tampilan awal:', err);
+        try { storage.remove('session'); } catch (e2) { /* abaikan */ }
+        try { this.showLogin(); } catch (e3) { /* abaikan */ }
+        try { toast.error('Terjadi kendala memuat aplikasi (' + (err && err.message ? err.message : 'error') + '). Silakan login ulang; kalau berulang, tekan tombol Perbarui Aplikasi.'); } catch (e4) { /* abaikan */ }
+    }
 
         // Toggle password visibility
         const togglePassword = document.getElementById('toggle-password');
