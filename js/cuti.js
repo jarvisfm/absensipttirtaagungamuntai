@@ -1055,6 +1055,7 @@ const cuti = {
         content.innerHTML = `
             <h3 style="margin-bottom:1rem;">${item.typeLabel || typeLabels[item.type] || 'Cuti'}</h3>
             ${this._renderApprovalStepperHtml(item, emp)}
+            ${this._renderLampiranCutiHtml(item)}
             <div style="margin-top:1.25rem;text-align:right;">
                 <button class="btn-secondary" onclick="document.getElementById('modal-approval-progress').style.display='none'">Tutup</button>
             </div>
