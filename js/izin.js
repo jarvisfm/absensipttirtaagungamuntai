@@ -1398,6 +1398,15 @@ const izin = {
         content.innerHTML = `
             <h3 style="margin-bottom:1rem;">${item.typeLabel || 'Progress Persetujuan'}</h3>
             ${this._renderApprovalStepperHtml(item, emp)}
+            ${item.fileUrl ? `
+            <div style="margin-top:14px;">
+                <div style="font-size:0.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.02em;margin-bottom:6px;">Surat Keterangan</div>
+                <a href="${item.fileUrl}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;background:var(--color-gray-50);border-radius:10px;padding:12px 14px;text-decoration:none;color:var(--color-primary);font-size:0.88rem;font-weight:600;">
+                    <i class="fas fa-file-pdf" style="font-size:1.1rem;"></i>
+                    Lihat Surat Keterangan yang Dilampirkan
+                    <i class="fas fa-external-link-alt" style="margin-left:auto;font-size:0.75rem;"></i>
+                </a>
+            </div>` : ''}
             <div style="margin-top:1.25rem;text-align:right;">
                 <button class="btn-secondary" onclick="document.getElementById('modal-approval-progress').style.display='none'">Tutup</button>
             </div>
