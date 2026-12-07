@@ -2050,7 +2050,7 @@ const absensi = {
 
     handleAfterBreak() {
         if (this._blockIfPageStillLoading()) return;
-        if (!this.attendanceData.breakStart || this.attendanceData.breakEnd) return;
+        if (!this.attendanceData.clockIn || (!this.attendanceData.breakStart && !this._getSessions().some(s => s.field === 'breakEnd')) || this.attendanceData.breakEnd) return;
         // BUGFIX (2026-08-31): lihat catatan lengkap di handleClockIn() di atas.
         if (this._pendingAction) {
             toast.warning('Absen sebelumnya masih diproses, mohon tunggu sebentar...');
@@ -2880,7 +2880,11 @@ const absensi = {
                     // tetap "Selesai Istirahat".
                     const afterBreakLabelEl = btnAfterBreak.querySelector('.btn-label');
                     if (afterBreakLabelEl && sesiSetelahIstirahat && sesiSetelahIstirahat.label) afterBreakLabelEl.textContent = sesiSetelahIstirahat.label;
-                    btnAfterBreak.disabled = !d.breakStart || !!d.breakEnd || !!d.clockOut || setelahIstirahatBelumBuka;
+                    // [PERBAIKAN] Dulu tombol ini mati selama Istirahat (breakStart) kosong, jadi karyawan
+                    // yang melewati Istirahat tidak pernah bisa menekan Selesai Istirahat dan backend
+                    // tidak sempat menandai sesi yang dilewati sebagai 'Tidak Hadir'. Sekarang cukup
+                    // jendela waktu sesi breakEnd yang sudah buka (setelahIstirahatBelumBuka).
+                    btnAfterBreak.disabled = !d.clockIn || (!d.breakStart && !sesiSetelahIstirahat) || !!d.breakEnd || !!d.clockOut || setelahIstirahatBelumBuka;
                     const elAfter = document.getElementById('after-break-time');
                     if (d.breakEnd) {
                         btnAfterBreak.classList.add('completed');
