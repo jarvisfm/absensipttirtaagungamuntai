@@ -1406,6 +1406,12 @@ const api = {
     async ajukanTukarJadwal(data) {
         return this.request('ajukanTukarJadwal', { ...data, ...this._pbAuth() });
     },
+    async ajukanTukarJadwalHarian(data) {
+        return this.request('ajukanTukarJadwalHarian', { ...data, ...this._pbAuth() });
+    },
+    async responTukarJadwalHarian(data) {
+        return this.request('responTukarJadwalHarian', { ...data, ...this._pbAuth() });
+    },
     async prosesTukarJadwal(data) {
         return this.request('prosesTukarJadwal', { ...data, ...this._pbAuth() });
     },
