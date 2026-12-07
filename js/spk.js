@@ -177,6 +177,95 @@ const spk = {
 
         document.getElementById('modal-spk').style.display = 'flex';
         this._resetSimpanButton();
+        this._renderHistory();
+    },
+
+    // ---------- Riwayat SPK saya (pola sama dengan Riwayat SPPD Saya) ----------
+    _historyRows: [],
+
+    _esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+
+    _fmtTgl(v) {
+        const ymd = this._toYMD(v);
+        const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return this._esc(v || '-');
+        const bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        return `${parseInt(m[3], 10)} ${bln[parseInt(m[2], 10) - 1]} ${m[1]}`;
+    },
+
+    async _renderHistory() {
+        const list = document.getElementById('spk-history-list');
+        if (!list) return;
+        list.innerHTML = '<span style="font-size:0.8rem;color:var(--text-muted);"><i class="fas fa-spinner fa-spin"></i> Memuat riwayat...</span>';
+        const user = auth.getCurrentUser();
+        const effectiveId = user?.employeeId || user?.id;
+        if (!effectiveId) return;
+        try {
+            const result = await api.getSpk(effectiveId);
+            this._historyRows = (result && result.success) ? (result.data || []) : [];
+            this._populateHistoryMonthFilter();
+            this._renderHistoryList();
+        } catch (e) {
+            console.error('Gagal memuat riwayat SPK:', e);
+            list.innerHTML = '<span style="font-size:0.8rem;color:var(--color-danger);">Gagal memuat riwayat.</span>';
+        }
+    },
+
+    _populateHistoryMonthFilter() {
+        const select = document.getElementById('spk-history-month');
+        if (!select) return;
+        const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        const months = [...new Set((this._historyRows || []).map(r => this._toYMD(r.tanggal).substring(0, 7)).filter(Boolean))];
+        months.sort().reverse();
+        const todayYM = this._todayStr().substring(0, 7);
+        const previouslySelected = select.value;
+        select.innerHTML = ['<option value="">Semua Bulan</option>'].concat(months.map(ym => {
+            const [y, m] = ym.split('-');
+            return `<option value="${ym}">${monthNames[parseInt(m, 10) - 1]} ${y}</option>`;
+        })).join('');
+        select.value = (previouslySelected && months.includes(previouslySelected))
+            ? previouslySelected
+            : (months.includes(todayYM) ? todayYM : '');
+        if (!select._historyFilterBound) {
+            select.addEventListener('change', () => this._renderHistoryList());
+            select._historyFilterBound = true;
+        }
+    },
+
+    _renderHistoryList() {
+        const list = document.getElementById('spk-history-list');
+        if (!list) return;
+        const select = document.getElementById('spk-history-month');
+        const ym = select ? select.value : '';
+        const all = (this._historyRows || []).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        const rows = ym ? all.filter(r => this._toYMD(r.tanggal).startsWith(ym)) : all;
+        if (!rows.length) {
+            list.innerHTML = `<span style="font-size:0.8rem;color:var(--text-muted);">${all.length ? 'Tidak ada SPK di bulan ini.' : 'Belum pernah mengajukan SPK.'}</span>`;
+            return;
+        }
+        const statusLabels = { pending: 'Menunggu', approved: 'Disetujui', rejected: 'Ditolak' };
+        list.innerHTML = rows.map(r => {
+            const status = r.status || 'pending';
+            const label = statusLabels[status] || status;
+            const link = /^https?:\/\//i.test(String(r.fileUrl || ''))
+                ? ` &bull; <a href="${this._esc(r.fileUrl)}" target="_blank" rel="noopener">Dokumen</a>` : '';
+            const note = (status === 'rejected' && r.rejectedNote)
+                ? `<div style="font-size:0.8rem;color:var(--color-danger);margin-top:6px;"><i class="fas fa-comment-dots"></i> Catatan Admin: &ldquo;${this._esc(r.rejectedNote)}&rdquo;</div>` : '';
+            return `
+                <div style="border:1px solid var(--border-color);border-radius:8px;padding:10px 12px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                        <strong style="font-size:0.85rem;">${this._fmtTgl(r.tanggal)}</strong>
+                        <span class="status-badge ${this._esc(status)}" style="font-size:0.7rem;">${this._esc(label)}</span>
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">Sesi: ${this._esc(r.sesiLabel || '-')}</div>
+                    <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;">${this._esc(r.keterangan || '-')}${link}</div>
+                    ${note}
+                </div>`;
+        }).join('');
     },
 
     _sesiLoading: false,
@@ -303,6 +392,7 @@ const spk = {
             if (result.success) {
                 toast.success('SPK berhasil diajukan! Menunggu persetujuan Admin sebelum sesi absensi terkait otomatis tercatat SPK.');
                 document.getElementById('modal-spk').style.display = 'none';
+                this._renderHistory();
                 // SPK untuk HARI INI -> langsung nonaktifkan tombol (tanpa menunggu
                 // data halaman dimuat ulang). SPK untuk tanggal lain tidak mengunci.
                 if (tanggal === this._todayStr()) this.setPendingToday(true);
