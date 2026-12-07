@@ -48,7 +48,7 @@ const tukarJadwal = {
     _chip(s) {
         const m = {
             Menunggu: ['wait', 'fa-hourglass-half'], Diproses: ['wait', 'fa-spinner'], Disetujui: ['ok', 'fa-circle-check'],
-            Ditolak: ['no', 'fa-circle-xmark'], Dibatalkan: ['off', 'fa-ban']
+            Ditolak: ['no', 'fa-circle-xmark'], Dibatalkan: ['off', 'fa-ban'], 'Menunggu Rekan': ['wait', 'fa-user-clock']
         };
         const x = m[s] || ['wait', 'fa-clock'];
         return `<span class="tj-chip tj-chip-${x[0]}"><i class="fas ${x[1]}"></i> ${this._e(s)}</span>`;
@@ -130,7 +130,8 @@ const tukarJadwal = {
         }
         let head;
         if (c.isOperator) {
-            head = `<button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openForm()"><i class="fas fa-plus"></i> Ajukan Tukar Jadwal</button>` +
+            head = `<div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openForm()"><i class="fas fa-plus"></i> Ajukan Tukar Jadwal</button>` +
+                `<button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openFormHarian()"><i class="fas fa-calendar-day"></i> Ajukan Tukar Jadwal Harian</button></div>` +
                 (c.kuota ? `<div class="tj-note" style="margin-top:12px;"><i class="fas fa-circle-info"></i> Batas tukar jadwal bulan ini: terpakai ${c.kuota.terpakai} dari ${c.kuota.max} pengajuan (sisa ${c.kuota.sisa}).</div>` : '');
         } else {
             head = '<div class="tj-note"><i class="fas fa-circle-info"></i> Pengajuan tukar jadwal hanya untuk petugas operator. Anda tetap bisa melihat pengajuan yang melibatkan Anda di sini.</div>';
@@ -199,13 +200,15 @@ const tukarJadwal = {
             <div class="tj-swap">
                 <div class="tj-side"><small>${this._e(x.userNama)} menjaga</small><b>${this._e(this._slotText(x.dateA, x.labelA))}</b></div>
                 <div class="tj-arrow"><i class="fas fa-right-left"></i></div>
-                <div class="tj-side"><small>${this._e(x.partnerNama)} menjaga</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b></div>
+                <div class="tj-side"><small>${this._e(x.partnerNama)} menjaga</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b>${x.dateC ? `<b>${this._e(this._slotText(x.dateC, x.labelC))}</b>` : (x.jenis === 'harian' ? '<small>+ 1 jadwal lagi dipilih rekan setelah menerima</small>' : '')}</div>
             </div>
             <div class="tj-info"><i class="fas fa-comment"></i> ${this._e(x.alasan)}</div>
+            ${x.status === 'Menunggu Rekan' ? `<div class="tj-res tj-res-wait"><i class="fas fa-user-clock"></i> Tukar Jadwal Harian - menunggu ${this._e(x.partnerNama)} menerima & memilih 1 jadwal lain yang juga diambil ${this._e(x.userNama)}.</div>` : ''}
             ${x.status === 'Disetujui' ? `<div class="tj-res tj-res-ok"><i class="fas fa-circle-check"></i> <span>Disetujui ${this._e(x.approverNama)} - jadwal sudah berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
             ${x.status === 'Ditolak' ? `<div class="tj-res tj-res-no"><i class="fas fa-circle-xmark"></i> <span>Ditolak ${this._e(x.approverNama)}. Jadwal tidak berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
             ${x.status === 'Menunggu' ? '<div class="tj-res tj-res-wait"><i class="fas fa-hourglass-half"></i> Menunggu persetujuan Manajer Operasi dan Jaringan.</div>' : ''}
             <div class="tj-actions">
+                ${x.bisaRespon ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openRespon('${this._e(x.id)}')"><i class="fas fa-user-check"></i> Tanggapi</button>` : ''}
                 ${x.bisaAct ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openProses('${this._e(x.id)}')"><i class="fas fa-clipboard-check"></i> Buka & Proses</button>` : ''}
                 ${x.bisaBatal ? `<button type="button" class="tj-btn tj-btn-danger" onclick="tukarJadwal.batal('${this._e(x.id)}', this)"><i class="fas fa-ban"></i> Batalkan</button>` : ''}
             </div>
@@ -399,10 +402,12 @@ const tukarJadwal = {
         return (slots.length > 1 ? `<option value="">${placeholder}</option>` : '') + opts;
     },
 
-    async openForm() {
+    async openForm(mode) {
+        this._mode = mode === 'harian' ? 'harian' : '';
+        const harian = this._mode === 'harian';
         this._mySlots = []; this._partnerSlots = [];
         this._openModal(`
-            <div class="tj-mh"><h3><i class="fas fa-right-left"></i> Ajukan Tukar Jadwal</h3>
+            <div class="tj-mh"><h3><i class="fas ${harian ? 'fa-calendar-day' : 'fa-right-left'}"></i> ${harian ? 'Ajukan Tukar Jadwal Harian' : 'Ajukan Tukar Jadwal'}</h3>
                 <button type="button" class="tj-x" onclick="tukarJadwal._closeModal()"><i class="fas fa-xmark"></i></button></div>
             <div class="tj-mb">
                 <div class="tj-fg"><label>Unit</label><input type="text" value="${this._e(this.ctx.unit)}" disabled></div>
@@ -414,7 +419,7 @@ const tukarJadwal = {
                     <select id="tj-slot-b" disabled><option value="">Pilih petugas dulu</option></select></div>
                 <div class="tj-fg"><label>Alasan <span class="tj-req">*</span></label>
                     <textarea id="tj-alasan" rows="3" maxlength="500" placeholder="mis. Ada keperluan keluarga di tanggal tersebut"></textarea></div>
-                <div class="tj-note"><i class="fas fa-circle-info"></i> <span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.</div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> <span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.${harian ? ' <b>Tukar Jadwal Harian:</b> setelah rekan Anda menerima, ia memilih sendiri 1 jadwal jaganya yang lain (hutang jadwal) yang juga Anda ambil - jadi Anda menggantikan 2 jadwal rekan, rekan menggantikan 1 jadwal Anda.' : ''}</div>
             </div>
             <div class="tj-mf">
                 <button type="button" class="tj-btn" onclick="tukarJadwal._closeModal()">Batal</button>
@@ -492,7 +497,8 @@ const tukarJadwal = {
         this._busy = true;
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...'; }
         try {
-            const r = await api.ajukanTukarJadwal({ partnerId: pid, dateA: a.date, sessA: a.sess, dateB: b.date, sessB: b.sess, alasan });
+            const payload = { partnerId: pid, dateA: a.date, sessA: a.sess, dateB: b.date, sessB: b.sess, alasan };
+            const r = this._mode === 'harian' ? await api.ajukanTukarJadwalHarian(payload) : await api.ajukanTukarJadwal(payload);
             if (!r || !r.success) throw new Error((r && r.error) || 'Gagal mengirim pengajuan');
             toast.success(r.message || 'Pengajuan dikirim.');
             if (this.ctx && this.ctx.kuota) {
@@ -504,6 +510,79 @@ const tukarJadwal = {
         } catch (e) {
             toast.error(e.message || 'Gagal mengirim pengajuan');
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> Kirim Pengajuan'; }
+        }
+        this._busy = false;
+    },
+
+    // ── [BARU] Tukar Jadwal HARIAN ─────────────────────────
+    // Saya menyerahkan 1 jadwal ke rekan; rekan menerima lalu memilih sendiri jadwalnya yang
+    // akan saya ambil (hutang jadwal), baru diteruskan ke Manajer Operasi dan Jaringan.
+    openFormHarian() { return this.openForm('harian'); },
+
+    // Rekan menanggapi: terima (pilih jadwal sendiri yang diambil pemohon) atau tolak.
+    async openRespon(id) {
+        const x = (this.list.saya || []).filter(r => r.id === id)[0];
+        if (!x) return;
+        this._respId = id; this._respSlots = [];
+        this._openModal(`
+            <div class="tj-mh"><h3><i class="fas fa-user-check"></i> Tanggapi Tukar Jadwal Harian</h3>
+                <button type="button" class="tj-x" onclick="tukarJadwal._closeModal()"><i class="fas fa-xmark"></i></button></div>
+            <div class="tj-mb">
+                <div class="tj-swap">
+                    <div class="tj-side"><small>${this._e(x.userNama)} menyerahkan (Anda gantikan)</small><b>${this._e(this._slotText(x.dateA, x.labelA))}</b></div>
+                    <div class="tj-arrow"><i class="fas fa-right-left"></i></div>
+                    <div class="tj-side"><small>${this._e(x.userNama)} menggantikan Anda di</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b></div>
+                </div>
+                <div class="tj-info"><i class="fas fa-comment"></i> ${this._e(x.alasan)}</div>
+                <div class="tj-fg"><label>Satu jadwal jaga Anda yang LAIN yang juga diambil ${this._e(x.userNama)} (hutang jadwal) <span class="tj-req">*</span></label>
+                    <select id="tj-r-slot"><option value="">Memuat jadwal Anda...</option></select></div>
+                <div class="tj-fg"><label>Catatan (opsional, dikirim bila ditolak)</label>
+                    <textarea id="tj-r-catatan" rows="2" maxlength="500"></textarea></div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> Anda bebas memilih jadwal jaga Anda yang mana pun (selain yang sudah diajukan di atas). Setelah Anda terima, pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.</div>
+            </div>
+            <div class="tj-mf">
+                <button type="button" class="tj-btn tj-btn-danger" id="tj-r-tolak" onclick="tukarJadwal.respon('tolak')"><i class="fas fa-xmark"></i> Tolak</button>
+                <button type="button" class="tj-btn tj-btn-ok" id="tj-r-terima" onclick="tukarJadwal.respon('terima')"><i class="fas fa-check"></i> Terima</button>
+            </div>`);
+        const sel = this._$('tj-r-slot');
+        try {
+            const [r, ra] = await Promise.all([
+                api.getTukarJadwalSlots(this.ctx && this.ctx.me ? this.ctx.me.id : undefined),
+                api.getTukarJadwalSlots(x.userId)
+            ]);
+            if (!r || !r.success) throw new Error((r && r.error) || 'Gagal memuat jadwal');
+            const punyaPemohon = (ra && ra.success ? ra.data.slots : []) || [];
+            // Jadwal yang sudah diajukan & jadwal yang sudah dipegang pemohon tidak bisa dipilih.
+            this._respSlots = (r.data.slots || []).filter(s =>
+                !(s.date === x.dateB && s.sess === x.sessB) && !punyaPemohon.some(m => this._sama(m, s)));
+            if (!sel) return;
+            sel.innerHTML = this._respSlots.length
+                ? this._slotOptions(this._respSlots, '-- Pilih jadwal Anda --')
+                : '<option value="">Anda tidak punya jadwal jaga yang bisa dijadikan pengganti</option>';
+        } catch (e) {
+            if (sel) sel.innerHTML = `<option value="">${this._e(e.message || 'Gagal memuat jadwal')}</option>`;
+        }
+    },
+
+    async respon(tindakan) {
+        if (this._busy) return;
+        let body = { id: this._respId, tindakan, catatan: ((this._$('tj-r-catatan') || {}).value || '').trim() };
+        if (tindakan === 'terima') {
+            const s = this._respSlots[parseInt((this._$('tj-r-slot') || {}).value, 10)];
+            if (!s) { toast.error('Pilih 1 jadwal jaga Anda yang juga akan diambil pemohon.'); return; }
+            body.dateC = s.date; body.sessC = s.sess;
+        } else if (!confirm('Tolak pengajuan tukar jadwal harian ini?')) { return; }
+        this._busy = true;
+        ['tj-r-tolak', 'tj-r-terima'].forEach(k => { const b = this._$(k); if (b) b.disabled = true; });
+        try {
+            const r = await api.responTukarJadwalHarian(body);
+            if (!r || !r.success) throw new Error((r && r.error) || 'Gagal menanggapi');
+            toast.success(r.message || 'Selesai.');
+            this._closeModal();
+            await this.refresh();
+        } catch (e) {
+            toast.error(e.message || 'Gagal menanggapi');
+            ['tj-r-tolak', 'tj-r-terima'].forEach(k => { const b = this._$(k); if (b) b.disabled = false; });
         }
         this._busy = false;
     },
@@ -537,8 +616,9 @@ const tukarJadwal = {
                 <div class="tj-swap">
                     <div class="tj-side"><small>${this._e(x.userNama)} menjaga</small><b>${this._e(this._slotText(x.dateA, x.labelA))}</b></div>
                     <div class="tj-arrow"><i class="fas fa-right-left"></i></div>
-                    <div class="tj-side"><small>${this._e(x.partnerNama)} menjaga</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b></div>
+                    <div class="tj-side"><small>${this._e(x.partnerNama)} menjaga</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b>${x.dateC ? `<b>${this._e(this._slotText(x.dateC, x.labelC))}</b>` : ''}</div>
                 </div>
+                ${x.dateC ? `<div class="tj-note"><i class="fas fa-circle-info"></i> Tukar Jadwal Harian: ${this._e(x.userNama)} menggantikan ${this._e(x.partnerNama)} di kedua jadwal di atas, dan ${this._e(x.partnerNama)} menggantikan ${this._e(x.userNama)} di ${this._e(this._slotText(x.dateA, x.labelA))}.</div>` : ''}
                 <div class="tj-info"><i class="fas fa-comment"></i> ${this._e(x.alasan)}</div>
                 <div class="tj-fg"><label>Catatan (opsional, ikut dikirim di notifikasi)</label>
                     <textarea id="tj-catatan" rows="3" maxlength="500" placeholder="mis. Alasan penolakan"></textarea></div>
