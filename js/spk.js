@@ -276,6 +276,12 @@ const spk = {
 
         if (berkasUpload.isBusy('spk-berkas')) { toast.error('Berkas masih diproses, tunggu sebentar.'); return; }
         const berkas = berkasUpload.get('spk-berkas');
+        if (!berkasUpload.get('spk-berkas')) {
+            toast.error('Berkas Surat Perintah Kerja wajib diunggah terlebih dahulu sebelum mengirim.');
+            const bx = document.getElementById('spk-berkas');
+            if (bx) { bx.style.outline = '2px solid #DC2626'; bx.style.borderRadius = '10px'; bx.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => { bx.style.outline = ''; }, 2500); }
+            return;
+        }
 
         const currentUser = auth.getCurrentUser();
         const data = {
