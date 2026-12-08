@@ -3,7 +3,7 @@
  * Backend: Tukarjadwal.gs
  *
  * Petugas operator mengajukan tukar jadwal jaga dengan petugas operator lain
- * di unit yang sama. Disetujui Manajer Operasi dan Jaringan (atau Admin) ->
+ * di unit yang sama. Disetujui Asmen/Jafung unit (atau Admin) ->
  * jadwal di menu Jadwal Jaga Operator langsung berubah. Ditolak -> jadwal
  * tetap & pemohon/rekan mendapat notifikasi.
  */
@@ -96,6 +96,7 @@ const tukarJadwal = {
         if (c.isOperator) tabs.push(['jadwal', 'fa-calendar-days', 'Jadwal Jaga', 0]);
         tabs.push(['saya', 'fa-right-left', 'Pengajuan Saya', 0]);
         if (c.isApprover) tabs.push(['masuk', 'fa-clipboard-check', 'Perlu Persetujuan', l.menungguCount]);
+        else if (c.isRekapMgr) tabs.push(['masuk', 'fa-table-list', 'Rekap Pengajuan', 0]); // Manajer: rekap saja, tanpa tombol proses
         if (c.rekap) tabs.push(['semua', 'fa-table-list', 'Semua Pengajuan', 0]);
         if (!tabs.some(t => t[0] === this.tab)) this.tab = tabs[0][0];
 
@@ -119,6 +120,11 @@ const tukarJadwal = {
         const l = this.list, c = this.ctx;
         if (this.tab === 'jadwal') return '<div id="tj-jjv">' + this._jjvHtml() + '</div>';
         if (this.tab === 'masuk') {
+            if (!c.isApprover && c.isRekapMgr) {
+                return `<div class="tj-note" style="margin-bottom:12px;"><i class="fas fa-circle-info"></i> Rekap pengajuan tukar jadwal di unit Anda. Persetujuan dilakukan oleh Asmen/Jafung unit, Manajer hanya meninjau.</div>` +
+                    (l.masuk.length ? `<div class="tj-list">${l.masuk.map(x => this._card(x)).join('')}</div>` :
+                    '<div class="tj-empty"><i class="fas fa-folder-open"></i><p>Belum ada pengajuan tukar jadwal.</p></div>');
+            }
             const pend = l.masuk.filter(x => x.bisaAct), done = l.masuk.filter(x => !x.bisaAct);
             return (pend.length ? `<h3 class="tj-sec">Menunggu Anda <span>${pend.length}</span></h3><div class="tj-list">${pend.map(x => this._card(x)).join('')}</div>` :
                 `<div class="tj-empty"><i class="fas fa-circle-check"></i><p>Tidak ada pengajuan yang menunggu persetujuan Anda.</p></div>`) +
@@ -212,7 +218,7 @@ const tukarJadwal = {
             ${x.status === 'Menunggu Rekan' ? `<div class="tj-res tj-res-wait"><i class="fas fa-user-clock"></i> Tukar Jadwal Harian - menunggu ${this._e(x.partnerNama)} menerima & memilih 1 jadwal lain yang juga diambil ${this._e(x.userNama)}.</div>` : ''}
             ${x.status === 'Disetujui' ? `<div class="tj-res tj-res-ok"><i class="fas fa-circle-check"></i> <span>Disetujui ${this._e(x.approverNama)} - jadwal sudah berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
             ${x.status === 'Ditolak' ? `<div class="tj-res tj-res-no"><i class="fas fa-circle-xmark"></i> <span>Ditolak ${this._e(x.approverNama)}. Jadwal tidak berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
-            ${x.status === 'Menunggu' ? '<div class="tj-res tj-res-wait"><i class="fas fa-hourglass-half"></i> Menunggu persetujuan Manajer Operasi dan Jaringan.</div>' : ''}
+            ${x.status === 'Menunggu' ? '<div class="tj-res tj-res-wait"><i class="fas fa-hourglass-half"></i> Menunggu persetujuan Asmen/Jafung.</div>' : ''}
             <div class="tj-actions">
                 ${x.bisaRespon ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openRespon('${this._e(x.id)}')"><i class="fas fa-user-check"></i> Tanggapi</button>` : ''}
                 ${x.bisaAct ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openProses('${this._e(x.id)}')"><i class="fas fa-clipboard-check"></i> Buka & Proses</button>` : ''}
@@ -226,7 +232,7 @@ const tukarJadwal = {
         if (this.tab === 'jadwal') {
             return 'Lihat jadwal jaga unit Anda. Hanya untuk dilihat - jadwal otomatis ikut berubah kalau admin atau pemegang jadwal jaga mengubahnya.';
         }
-        return 'Ajukan tukar jadwal jaga dengan petugas operator lain di unit yang sama. Setelah disetujui Manajer Operasi dan Jaringan, jadwal langsung berubah.';
+        return 'Ajukan tukar jadwal jaga dengan petugas operator lain di unit yang sama. Setelah disetujui Asmen/Jafung, jadwal langsung berubah.';
     },
 
     // ── Jadwal Jaga (BACA SAJA) ────────────────────────────
@@ -425,7 +431,7 @@ const tukarJadwal = {
                     <select id="tj-slot-b" disabled><option value="">Pilih petugas dulu</option></select></div>
                 <div class="tj-fg"><label>Alasan <span class="tj-req">*</span></label>
                     <textarea id="tj-alasan" rows="3" maxlength="500" placeholder="mis. Ada keperluan keluarga di tanggal tersebut"></textarea></div>
-                <div class="tj-note"><i class="fas fa-circle-info"></i> <div><span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.${harian ? ' <b>Tukar Jadwal Harian:</b> setelah rekan Anda menerima, ia memilih sendiri 1 jadwal jaganya yang lain (hutang jadwal) yang juga Anda ambil - jadi Anda menggantikan 2 jadwal rekan, rekan menggantikan 1 jadwal Anda.' : ''}</div></div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> <div><span id="tj-kuota-note">${this._kuotaText()}</span> Pengajuan menunggu persetujuan Asmen/Jafung; jadwal baru berubah setelah disetujui.${harian ? ' <b>Tukar Jadwal Harian:</b> setelah rekan Anda menerima, ia memilih sendiri 1 jadwal jaganya yang lain (hutang jadwal) yang juga Anda ambil - jadi Anda menggantikan 2 jadwal rekan, rekan menggantikan 1 jadwal Anda.' : ''}</div></div>
             </div>
             <div class="tj-mf">
                 <button type="button" class="tj-btn" onclick="tukarJadwal._closeModal()">Batal</button>
@@ -523,7 +529,7 @@ const tukarJadwal = {
 
     // ── [BARU] Tukar Jadwal HARIAN ─────────────────────────
     // Saya menyerahkan 1 jadwal ke rekan; rekan menerima lalu memilih sendiri jadwalnya yang
-    // akan saya ambil (hutang jadwal), baru diteruskan ke Manajer Operasi dan Jaringan.
+    // akan saya ambil (hutang jadwal), baru diteruskan ke Asmen/Jafung.
     openFormHarian() { return this.openForm('harian'); },
 
     // Rekan menanggapi: terima (pilih jadwal sendiri yang diambil pemohon) atau tolak.
@@ -545,7 +551,7 @@ const tukarJadwal = {
                     <select id="tj-r-slot"><option value="">Memuat jadwal Anda...</option></select></div>
                 <div class="tj-fg"><label>Catatan (opsional, dikirim bila ditolak)</label>
                     <textarea id="tj-r-catatan" rows="2" maxlength="500"></textarea></div>
-                <div class="tj-note"><i class="fas fa-circle-info"></i> Anda bebas memilih jadwal jaga Anda yang mana pun (selain yang sudah diajukan di atas). Setelah Anda terima, pengajuan menunggu persetujuan Manajer Operasi dan Jaringan; jadwal baru berubah setelah disetujui.</div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> Anda bebas memilih jadwal jaga Anda yang mana pun (selain yang sudah diajukan di atas). Setelah Anda terima, pengajuan menunggu persetujuan Asmen/Jafung; jadwal baru berubah setelah disetujui.</div>
             </div>
             <div class="tj-mf">
                 <button type="button" class="tj-btn tj-btn-danger" id="tj-r-tolak" onclick="tukarJadwal.respon('tolak')"><i class="fas fa-xmark"></i> Tolak</button>
