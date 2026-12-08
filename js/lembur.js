@@ -386,8 +386,8 @@ const lembur = {
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
                 <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa (1,5x & 2x)'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional (2x - 4x)']], f.kategori)}</select></div>
-                <div class="lbr-f"><label>Jam mulai rencana</label><input type="time" value="${this._e(f.jamMulai)}" onchange="lembur.setF('jamMulai', this.value)"></div>
-                <div class="lbr-f"><label>Jam selesai rencana</label><input type="time" value="${this._e(f.jamSelesai)}" onchange="lembur.setF('jamSelesai', this.value)"></div>
+                <div class="lbr-f"><label>Jam mulai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamMulai)}" oninput="lembur.setJam('jamMulai', this)" onblur="lembur.setJam('jamMulai', this, true)"></div>
+                <div class="lbr-f"><label>Jam selesai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamSelesai)}" oninput="lembur.setJam('jamSelesai', this)" onblur="lembur.setJam('jamSelesai', this, true)"></div>
             </div>
             <div class="lbr-f"><label>Lokasi pelaksanaan</label><select onchange="lembur.setF('lokasi', this.value)">${opt([['Kantor', 'Kantor (geofencing aktif)'], ['Lapangan', 'Lapangan / Site (GPS wajib)'], ['Remote', 'Remote / WFH']], f.lokasi)}</select></div>
             <div class="lbr-f"><label>Alasan / urgensi lembur</label><textarea oninput="lembur.setF('alasan', this.value, true)" placeholder="Mengapa lembur ini diperlukan?">${this._e(f.alasan)}</textarea></div>
@@ -404,6 +404,25 @@ const lembur = {
     setF(k, v, tanpaRender) {
         this.form[k] = v;
         this._paintSummary();
+    },
+    // Input jam 24 jam murni (HH:MM) - menggantikan <input type="time"> yang formatnya ikut
+    // OS/browser (bisa tampil AM/PM). Mengetik: ":" otomatis disisipkan; saat keluar field
+    // (final=true) nilai dilengkapi & dibatasi ke 00:00-23:59.
+    setJam(k, el, final) {
+        const digits = el.value.replace(/\D/g, '').slice(0, 4);
+        if (!final) {
+            el.value = digits.length > 2 ? digits.slice(0, 2) + ':' + digits.slice(2) : digits;
+            if (/^([01]\d|2[0-3]):[0-5]\d$/.test(el.value)) this.setF(k, el.value);
+            return;
+        }
+        if (!digits) { this.setF(k, ''); return; }
+        let hh, mm;
+        if (digits.length <= 2) { hh = parseInt(digits, 10); mm = 0; }
+        else { hh = parseInt(digits.slice(0, 2), 10); mm = parseInt(digits.slice(2, 4).padEnd(2, '0'), 10); }
+        hh = Math.min(isNaN(hh) ? 0 : hh, 23);
+        mm = Math.min(isNaN(mm) ? 0 : mm, 59);
+        el.value = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+        this.setF(k, el.value);
     },
     setDarurat(v) {
         this.form.darurat = !!v;
