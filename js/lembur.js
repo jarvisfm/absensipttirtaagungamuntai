@@ -378,7 +378,6 @@ const lembur = {
     },
 
     _panelBuat() {
-        this._initForm(); // form harus ada sebelum dirender (setTab memanggil render() lebih dulu daripada loadTab())
         const f = this.form;
         const opt = (arr, v) => arr.map(x => `<option value="${this._e(x[0])}"${x[0] === v ? ' selected' : ''}>${this._e(x[1])}</option>`).join('');
         return `<div class="lbr-card lbr-form">
@@ -719,7 +718,12 @@ const lembur = {
             h2{text-align:center;margin:0;font-size:16px;letter-spacing:.5px}.no{text-align:center;font-weight:bold;margin:2px 0 14px}
             h4{margin:14px 0 6px;font-size:12.5px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #444;padding:5px 7px;vertical-align:top;text-align:left}
             th{background:#e5e7eb}.kv td{border:none;padding:2px 4px}.kv td:first-child{width:30%;font-weight:bold}.ttd td{border:none;padding-top:8px}
-            .wm{color:#b91c1c;text-align:center;font-weight:bold;margin-bottom:6px}</style></head><body>
+            .wm{color:#b91c1c;text-align:center;font-weight:bold;margin-bottom:6px}
+            .bar{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;padding:8px 0;margin-bottom:8px;background:#fff;border-bottom:1px solid #ddd}
+            .bar button{font:600 13px Arial,sans-serif;padding:8px 16px;border-radius:8px;border:1px solid #1b365d;cursor:pointer;background:#1b365d;color:#fff}
+            .bar button.sec{background:#fff;color:#1b365d}
+            @media print{.bar{display:none}}</style></head><body>
+            <div class="bar"><button class="sec" onclick="window.close()">Tutup</button><button onclick="window.print()">&#128424; Cetak / Simpan PDF</button></div>
             ${s.status === 'Pratinjau' ? '<div class="wm">PRATINJAU - BELUM DITERBITKAN</div>' : ''}
             <h2>SURAT PERINTAH LEMBUR (SPL)</h2><div class="no">Nomor: ${e(s.nomorSurat)}</div>
             <h4>1. IDENTITAS PEMBERI PERINTAH KERJA</h4>
