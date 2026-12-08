@@ -132,7 +132,8 @@ const tukarJadwal = {
         if (c.isOperator) {
             head = `<div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openForm()"><i class="fas fa-plus"></i> Ajukan Tukar Jadwal</button>` +
                 `<button type="button" class="tj-btn tj-btn-primary tj-new" onclick="tukarJadwal.openFormHarian()"><i class="fas fa-calendar-day"></i> Ajukan Tukar Jadwal Harian</button></div>` +
-                (c.kuota ? `<div class="tj-note" style="margin-top:12px;"><i class="fas fa-circle-info"></i> Batas tukar jadwal bulan ini: terpakai ${c.kuota.terpakai} dari ${c.kuota.max} pengajuan (sisa ${c.kuota.sisa}).</div>` : '');
+                (c.kuota ? `<div class="tj-note" style="margin-top:12px;"><i class="fas fa-circle-info"></i> Batas bulan ini - Tukar Jadwal: terpakai ${c.kuota.terpakai} dari ${c.kuota.max} (sisa ${c.kuota.sisa})` +
+                    (c.kuotaHarian ? `; Tukar Jadwal Harian: terpakai ${c.kuotaHarian.terpakai} dari ${c.kuotaHarian.max} (sisa ${c.kuotaHarian.sisa}).` : '.') + `</div>` : '');
         } else {
             head = '<div class="tj-note"><i class="fas fa-circle-info"></i> Pengajuan tukar jadwal hanya untuk petugas operator. Anda tetap bisa melihat pengajuan yang melibatkan Anda di sini.</div>';
         }
@@ -141,8 +142,11 @@ const tukarJadwal = {
     },
 
     // [BARU] Teks batas tukar jadwal per bulan (kuota dihitung server).
+    _kuota() {
+        return this.ctx && (this._mode === 'harian' ? this.ctx.kuotaHarian : this.ctx.kuota);
+    },
     _kuotaText() {
-        const k = this.ctx && this.ctx.kuota;
+        const k = this._kuota();
         const base = 'Semua jadwal mulai hari ini sampai akhir bulan depan bisa ditukar.';
         if (!k) return base;
         return `${base} Batas ${k.max}x pengajuan per bulan (terpakai ${k.terpakai}, sisa ${k.sisa}); pengajuan yang ditolak atau dibatalkan tidak dihitung.`;
@@ -182,7 +186,9 @@ const tukarJadwal = {
             const r = await api.saveTukarJadwalSetting(v);
             if (!r || !r.success) throw new Error((r && r.error) || 'Gagal menyimpan batas');
             toast.success(r.message || 'Batas tersimpan.');
-            if (this.ctx) this.ctx.kuota = Object.assign({}, this.ctx.kuota, { max: v, sisa: Math.max(0, v - ((this.ctx.kuota && this.ctx.kuota.terpakai) || 0)) });
+            if (this.ctx) {
+                ['kuota', 'kuotaHarian'].forEach(n => { if (this.ctx[n]) this.ctx[n] = Object.assign({}, this.ctx[n], { max: v, sisa: Math.max(0, v - (this.ctx[n].terpakai || 0)) }); });
+            }
         } catch (e) {
             toast.error(e.message || 'Gagal menyimpan batas');
         }
@@ -435,9 +441,9 @@ const tukarJadwal = {
             const kn = this._$('tj-kuota-note');
             if (kn) kn.textContent = this._kuotaText();
             if (!sel) return;
-            const k = c.data.kuota;
+            const k = this._kuota();
             if (k && k.sisa <= 0) {
-                sel.innerHTML = '<option value="">Batas tukar jadwal bulan ini sudah tercapai</option>';
+                sel.innerHTML = '<option value="">Batas ' + (this._mode === 'harian' ? 'tukar jadwal harian' : 'tukar jadwal') + ' bulan ini sudah tercapai</option>';
                 const sb = this._$('tj-submit');
                 if (sb) sb.disabled = true;
                 return;
@@ -501,9 +507,10 @@ const tukarJadwal = {
             const r = this._mode === 'harian' ? await api.ajukanTukarJadwalHarian(payload) : await api.ajukanTukarJadwal(payload);
             if (!r || !r.success) throw new Error((r && r.error) || 'Gagal mengirim pengajuan');
             toast.success(r.message || 'Pengajuan dikirim.');
-            if (this.ctx && this.ctx.kuota) {
-                this.ctx.kuota.terpakai += 1;
-                this.ctx.kuota.sisa = Math.max(0, this.ctx.kuota.max - this.ctx.kuota.terpakai);
+            const kk = this._kuota();
+            if (kk) {
+                kk.terpakai += 1;
+                kk.sisa = Math.max(0, kk.max - kk.terpakai);
             }
             this._closeModal();
             await this.refresh();
