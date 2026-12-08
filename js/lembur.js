@@ -378,6 +378,7 @@ const lembur = {
     },
 
     _panelBuat() {
+        this._initForm(); // form harus ada sebelum dirender (setTab memanggil render() lebih dulu daripada loadTab())
         const f = this.form;
         const opt = (arr, v) => arr.map(x => `<option value="${this._e(x[0])}"${x[0] === v ? ' selected' : ''}>${this._e(x[1])}</option>`).join('');
         return `<div class="lbr-card lbr-form">
