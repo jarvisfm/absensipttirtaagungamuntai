@@ -1412,6 +1412,9 @@ const api = {
     async responTukarJadwalHarian(data) {
         return this.request('responTukarJadwalHarian', { ...data, ...this._pbAuth() });
     },
+    async tolakManajerTukarJadwal(data) {
+        return this.request('tolakManajerTukarJadwal', { ...data, ...this._pbAuth() });
+    },
     async prosesTukarJadwal(data) {
         return this.request('prosesTukarJadwal', { ...data, ...this._pbAuth() });
     },
