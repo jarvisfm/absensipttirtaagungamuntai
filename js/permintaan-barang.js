@@ -495,7 +495,8 @@ const permintaanBarang = {
 
     _riwayatBox(rows, judul) {
         if (!rows.length) return '';
-        const tr = rows.map(r => `<tr>
+        const BATAS = 5;
+        const tr = rows.map((r, i) => `<tr${i >= BATAS ? ' class="pb-r-extra" style="display:none"' : ''}>
             <td><b>${this._e(r.barang)}</b></td>
             <td class="c"><b>${this._e(r.jumlah)} ${this._e(r.satuan)}</b></td>
             <td>${this._e(r.pemohon)}</td>
@@ -503,7 +504,18 @@ const permintaanBarang = {
             <td class="c">${this._e(r.tanggal)}<small>${this._e(this._lalu(r.tanggal))}</small></td>
             <td class="c">${this._statusChip(r.status)}</td></tr>`).join('');
         return `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${this._e(judul)}</div>
-            <div class="pb-scroll"><table class="pb-table"><thead><tr><th>Barang</th><th>Jumlah</th><th>Nama Pemohon</th><th>Unit/Bagian</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>${tr}</tbody></table></div></div>`;
+            <div class="pb-scroll"><table class="pb-table"><thead><tr><th>Barang</th><th>Jumlah</th><th>Nama Pemohon</th><th>Unit/Bagian</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>${tr}</tbody></table></div>${rows.length > BATAS ? `<button type="button" class="pb-riwayat-more" data-total="${rows.length - BATAS}" onclick="permintaanBarang._toggleRiwayat(this)"><span>Tampilkan ${rows.length - BATAS} lainnya</span> <i class="fas fa-chevron-down"></i></button>` : ''}</div>`;
+    },
+
+    // Tampilkan/sembunyikan riwayat di atas 5 baris pertama (supaya modal tidak memanjang ke bawah).
+    _toggleRiwayat(btn) {
+        const box = btn.closest('.pb-riwayat');
+        if (!box) return;
+        const buka = btn.getAttribute('data-open') !== '1';
+        box.querySelectorAll('tr.pb-r-extra').forEach(tr => { tr.style.display = buka ? '' : 'none'; });
+        btn.setAttribute('data-open', buka ? '1' : '0');
+        btn.querySelector('span').textContent = buka ? 'Sembunyikan' : 'Tampilkan ' + btn.getAttribute('data-total') + ' lainnya';
+        btn.querySelector('i').className = 'fas fa-chevron-' + (buka ? 'up' : 'down');
     },
 
     async submit() {
