@@ -958,8 +958,12 @@ table.sub td{padding:0 1mm 0 0}
             // Manajer hanya melihat menu ini kalau memang calon approver (Manajer Operasi dan
             // Jaringan, atau manajer yang ditunjuk Asmen unit) - manajer lain (mis. Keuangan) tidak.
             // [DIUBAH] Untuk role Manajer, menu ini HANYA untuk Manajer Operasi dan Jaringan.
-            const mgrApprover = this.isManajer() && this._isMgrOperasiJaringan();
-            navTukarJadwal.classList.toggle('hidden', !((isOperatorUser && !this.isManajer()) || mgrApprover));
+            const mgrApprover = this.isManajer() && this._isMgrOperasiJaringan(); // Manajer: lihat rekap saja
+            // [TAMBAHAN] Asmen/Jafung pemegang unit Jadwal Jaga Operator = yang MENYETUJUI tukar jadwal.
+            const uAs = this.currentUser || {};
+            const jabAs = String(uAs.jabatan || '').toUpperCase();
+            const asmenJafung = !this.isManajer() && !!uAs.operatorScheduleUnit && (this.isAsmen() || jabAs.indexOf('FUNGSIONAL') !== -1 || jabAs.indexOf('JAFUNG') !== -1);
+            navTukarJadwal.classList.toggle('hidden', !((isOperatorUser && !this.isManajer()) || mgrApprover || asmenJafung));
         }
 
         // Menu "Jadwal Jaga Operator" versi Manajer (BACA SAJA, js/jadwal-jaga-manajer.js).
