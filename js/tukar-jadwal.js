@@ -121,7 +121,7 @@ const tukarJadwal = {
         if (this.tab === 'jadwal') return '<div id="tj-jjv">' + this._jjvHtml() + '</div>';
         if (this.tab === 'masuk') {
             if (!c.isApprover && c.isRekapMgr) {
-                return `<div class="tj-note" style="margin-bottom:12px;"><i class="fas fa-circle-info"></i> Rekap pengajuan tukar jadwal di unit Anda. Persetujuan dilakukan oleh Asmen/Jafung unit, Manajer hanya meninjau.</div>` +
+                return `<div class="tj-note" style="margin-bottom:12px;"><i class="fas fa-circle-info"></i> Rekap pengajuan tukar jadwal di unit Anda. Persetujuan dilakukan oleh Asmen/Jafung unit. Manajer meninjau; kalau Manajer menolak (sebelum atau sesudah disetujui, selama tanggalnya belum lewat), pengajuan batal dan jadwal dikembalikan seperti semula.</div>` +
                     (l.masuk.length ? `<div class="tj-list">${l.masuk.map(x => this._card(x)).join('')}</div>` :
                     '<div class="tj-empty"><i class="fas fa-folder-open"></i><p>Belum ada pengajuan tukar jadwal.</p></div>');
             }
@@ -217,11 +217,12 @@ const tukarJadwal = {
             <div class="tj-info"><i class="fas fa-comment"></i> ${this._e(x.alasan)}</div>
             ${x.status === 'Menunggu Rekan' ? `<div class="tj-res tj-res-wait"><i class="fas fa-user-clock"></i> Tukar Jadwal Harian - menunggu ${this._e(x.partnerNama)} menerima & memilih 1 jadwal lain yang juga diambil ${this._e(x.userNama)}.</div>` : ''}
             ${x.status === 'Disetujui' ? `<div class="tj-res tj-res-ok"><i class="fas fa-circle-check"></i> <span>Disetujui ${this._e(x.approverNama)} - jadwal sudah berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
-            ${x.status === 'Ditolak' ? `<div class="tj-res tj-res-no"><i class="fas fa-circle-xmark"></i> <span>Ditolak ${this._e(x.approverNama)}. Jadwal tidak berubah.${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
+            ${x.status === 'Ditolak' ? `<div class="tj-res tj-res-no"><i class="fas fa-circle-xmark"></i> <span>Ditolak ${this._e(x.approverNama)}. Jadwal tidak berubah (kalau sempat berubah, sudah dikembalikan).${x.catatan ? `<br><b>Catatan:</b> ${this._e(x.catatan)}` : ''}</span></div>` : ''}
             ${x.status === 'Menunggu' ? '<div class="tj-res tj-res-wait"><i class="fas fa-hourglass-half"></i> Menunggu persetujuan Asmen/Jafung.</div>' : ''}
             <div class="tj-actions">
                 ${x.bisaRespon ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openRespon('${this._e(x.id)}')"><i class="fas fa-user-check"></i> Tanggapi</button>` : ''}
                 ${x.bisaAct ? `<button type="button" class="tj-btn tj-btn-primary" onclick="tukarJadwal.openProses('${this._e(x.id)}')"><i class="fas fa-clipboard-check"></i> Buka & Proses</button>` : ''}
+                ${x.bisaTolakMgr ? `<button type="button" class="tj-btn tj-btn-danger" onclick="tukarJadwal.openTolakMgr('${this._e(x.id)}')"><i class="fas fa-ban"></i> Tolak (Manajer)</button>` : ''}
                 ${x.bisaBatal ? `<button type="button" class="tj-btn tj-btn-danger" onclick="tukarJadwal.batal('${this._e(x.id)}', this)"><i class="fas fa-ban"></i> Batalkan</button>` : ''}
             </div>
         </div>`;
@@ -641,6 +642,52 @@ const tukarJadwal = {
                 <button type="button" class="tj-btn tj-btn-danger" id="tj-tolak" onclick="tukarJadwal.proses('${this._e(x.id)}','tolak')"><i class="fas fa-xmark"></i> Tolak</button>
                 <button type="button" class="tj-btn tj-btn-ok" id="tj-setuju" onclick="tukarJadwal.proses('${this._e(x.id)}','setuju')"><i class="fas fa-check"></i> Setujui</button>
             </div>`);
+    },
+
+    // ── [BARU] Manajer menolak (batal) ─────────────────────
+    openTolakMgr(id) {
+        const x = [].concat(this.list.masuk || [], this.list.saya || []).filter(r => r.id === id)[0];
+        if (!x) return;
+        this._tolakMgrId = id;
+        const sudah = x.status === 'Disetujui';
+        this._openModal(`
+            <div class="tj-mh"><h3><i class="fas fa-ban"></i> Tolak Pengajuan (Manajer)</h3>
+                <button type="button" class="tj-x" onclick="tukarJadwal._closeModal()"><i class="fas fa-xmark"></i></button></div>
+            <div class="tj-mb">
+                <div class="tj-swap">
+                    <div class="tj-side"><small>${this._e(x.userNama)} menjaga</small><b>${this._e(this._slotText(x.dateA, x.labelA))}</b></div>
+                    <div class="tj-arrow"><i class="fas fa-right-left"></i></div>
+                    <div class="tj-side"><small>${this._e(x.partnerNama)} menjaga</small><b>${this._e(this._slotText(x.dateB, x.labelB))}</b>${x.dateC ? `<b>${this._e(this._slotText(x.dateC, x.labelC))}</b>` : ''}</div>
+                </div>
+                <div class="tj-info"><i class="fas fa-comment"></i> ${this._e(x.alasan)}</div>
+                <div class="tj-fg"><label>Alasan penolakan <span class="tj-req">*</span></label>
+                    <textarea id="tj-mgr-catatan" rows="3" maxlength="500" placeholder="Alasan ikut dikirim ke pemohon, rekan, dan Asmen/Jafung"></textarea></div>
+                <div class="tj-note"><i class="fas fa-circle-info"></i> ${sudah ? 'Pengajuan ini sudah disetujui Asmen/Jafung dan jadwal sudah berubah. Jika Anda tolak, pengajuan batal dan jadwal <b>dikembalikan seperti semula</b>.' : 'Jika Anda tolak, pengajuan batal dan jadwal tidak berubah.'} Kalau tidak menolak, Anda cukup meninjau saja.</div>
+            </div>
+            <div class="tj-mf">
+                <button type="button" class="tj-btn" onclick="tukarJadwal._closeModal()">Tutup</button>
+                <button type="button" class="tj-btn tj-btn-danger" id="tj-mgr-tolak" onclick="tukarJadwal.tolakMgr()"><i class="fas fa-xmark"></i> Tolak Pengajuan</button>
+            </div>`);
+    },
+
+    async tolakMgr() {
+        if (this._busy) return;
+        const catatan = ((this._$('tj-mgr-catatan') || {}).value || '').trim();
+        if (!catatan) { toast.error('Alasan penolakan wajib diisi.'); return; }
+        this._busy = true;
+        const btn = this._$('tj-mgr-tolak');
+        if (btn) btn.disabled = true;
+        try {
+            const r = await api.tolakManajerTukarJadwal({ id: this._tolakMgrId, catatan });
+            if (!r || !r.success) throw new Error((r && r.error) || 'Gagal menolak pengajuan');
+            toast.success(r.message || 'Pengajuan ditolak.');
+            this._closeModal();
+            await this.refresh();
+        } catch (e) {
+            toast.error(e.message || 'Gagal menolak pengajuan');
+            if (btn) btn.disabled = false;
+        }
+        this._busy = false;
     },
 
     async proses(id, tindakan) {
