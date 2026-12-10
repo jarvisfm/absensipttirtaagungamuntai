@@ -1788,6 +1788,26 @@ const absensi = {
         return hh * 60 + mm;
     },
 
+    // Sesi antara dianggap lewat bila sesi BERIKUTNYA sudah buka melebihi toleransi.
+    // Samakan dengan _TOLERANSI_SESI_MENIT di Attendance.gs.
+    _isSessionExpired(field) {
+        const TOLERANSI_SESI_MENIT = 2;
+        const sessions = this._getSessions();
+        const i = sessions.findIndex(s => s.field === field);
+        const next = i >= 0 ? sessions[i + 1] : null;
+        const masuk = sessions.find(s => s.field === 'clockIn');
+        if (!next || !next.opensAt || !masuk || !masuk.opensAt) return false;
+        const sejakMasuk = min => ((min - this._toMinutes(masuk.opensAt)) % 1440 + 1440) % 1440;
+        return sejakMasuk(this._getWitaMinutesOfDay(dateTime.now())) >= sejakMasuk(this._toMinutes(next.opensAt)) + TOLERANSI_SESI_MENIT;
+    },
+
+    // Siang 2 (breakEnd) ditahan selama Siang (breakStart) masih kosong dan belum lewat toleransi.
+    _isAfterBreakLocked() {
+        return this._getSessions().some(s => s.field === 'breakStart')
+            && !(this.attendanceData || {}).breakStart
+            && !this._isSessionExpired('breakStart');
+    },
+
     // Ambil sesi hari ini dari accessInfo
     _getSessions() {
         return (this.accessInfo && this.accessInfo.sessions) ? this.accessInfo.sessions : [];
@@ -1879,6 +1899,10 @@ const absensi = {
                 ' <span style="font-size:.38em;font-weight:700;letter-spacing:.05em;opacity:.7;vertical-align:middle">' + dateTime.TZ_LABEL + '</span>';
             if (dateEl)  dateEl.textContent  = dateTime.getCurrentDate();
             if (this._nextSessionInfo) this._renderNextSessionChip();
+            // Segarkan tombol tepat saat ada sesi yang baru lewat, tanpa perlu reload.
+            const lewat = ['breakStart', 'breakEnd'].map(f => this._isSessionExpired(f)).join();
+            if (this._lewatKey !== undefined && this._lewatKey !== lewat) this.updateUI();
+            this._lewatKey = lewat;
         };
         update();
         this.liveClockInterval = setInterval(update, 1000);
@@ -1970,7 +1994,7 @@ const absensi = {
 
         const d = this.attendanceData || {};
         const pending = sessions.find(s =>
-            (s.field === 'breakStart' || s.field === 'breakEnd') && !d[s.field]
+            (s.field === 'breakStart' || s.field === 'breakEnd') && !d[s.field] && !this._isSessionExpired(s.field)
         );
         return pending ? (pending.label || 'sesi sebelumnya') : null;
     },
@@ -2036,6 +2060,11 @@ const absensi = {
             return;
         }
 
+        if (this._isSessionExpired('breakStart')) {
+            toast.warning('Sesi ini sudah lewat dan dianggap Tidak Hadir');
+            return;
+        }
+
         const sesi = this._getSessions().find(s => s.field === 'breakStart');
         if (sesi && !this._isSessionOpen(sesi.opensAt)) {
             toast.warning(`Absen istirahat baru dibuka pukul ${sesi.opensAt}`);
@@ -2057,9 +2086,20 @@ const absensi = {
             return;
         }
 
+        if (this._isSessionExpired('breakEnd')) {
+            toast.warning('Sesi ini sudah lewat dan dianggap Tidak Hadir');
+            return;
+        }
+
         const sesi = this._getSessions().find(s => s.field === 'breakEnd');
         if (sesi && !this._isSessionOpen(sesi.opensAt)) {
             toast.warning(`Absen setelah istirahat baru dibuka pukul ${sesi.opensAt}`);
+            return;
+        }
+
+        if (this._isAfterBreakLocked()) {
+            const sebelum = this._getSessions().find(s => s.field === 'breakStart');
+            toast.warning(`Absen ${sebelum.label || 'sesi sebelumnya'} dulu, atau tunggu sampai sesi itu lewat (2 menit)`);
             return;
         }
 
@@ -2092,7 +2132,7 @@ const absensi = {
         // Sekarang dicek dulu apakah sesi breakEnd memang ada di jadwal yang
         // sedang berlaku sebelum menuntutnya harus terisi.
         const hasBreakEndSession = this._getSessions().some(s => s.field === 'breakEnd');
-        if (hasBreakEndSession && this.attendanceData.breakStart && !this.attendanceData.breakEnd) {
+        if (hasBreakEndSession && this.attendanceData.breakStart && !this.attendanceData.breakEnd && !this._isSessionExpired('breakEnd')) {
             toast.warning('Selesaikan absen istirahat masuk terlebih dahulu');
             return;
         }
@@ -2850,14 +2890,14 @@ const absensi = {
                 const breakLabelEl = btnBreak.querySelector('.btn-label');
                 if (breakLabelEl && sesiIstirahat && sesiIstirahat.label) breakLabelEl.textContent = sesiIstirahat.label;
                 btnBreak.style.display = '';
-                btnBreak.disabled = !d.clockIn || !!d.breakStart || !!d.clockOut || istirahatBelumBuka;
+                btnBreak.disabled = !d.clockIn || !!d.breakStart || !!d.clockOut || istirahatBelumBuka || this._isSessionExpired('breakStart');
                 const el = document.getElementById('break-time');
                 if (d.breakStart) {
                     btnBreak.classList.add('completed');
                     if (el) { el.textContent = d.breakStart; el.style.color = (d.breakStart === 'Menunggu Approval') ? '#D97706' : ''; }
                 } else {
                     btnBreak.classList.remove('completed');
-                    if (el) { el.textContent = '--:--'; el.style.color = ''; }
+                    if (el) { el.textContent = (d.clockIn && this._isSessionExpired('breakStart')) ? 'Tidak Hadir' : '--:--'; el.style.color = ''; }
                 }
             }
             if (btnAfterBreak) {
@@ -2884,14 +2924,14 @@ const absensi = {
                     // yang melewati Istirahat tidak pernah bisa menekan Selesai Istirahat dan backend
                     // tidak sempat menandai sesi yang dilewati sebagai 'Tidak Hadir'. Sekarang cukup
                     // jendela waktu sesi breakEnd yang sudah buka (setelahIstirahatBelumBuka).
-                    btnAfterBreak.disabled = !d.clockIn || (!d.breakStart && !sesiSetelahIstirahat) || !!d.breakEnd || !!d.clockOut || setelahIstirahatBelumBuka;
+                    btnAfterBreak.disabled = !d.clockIn || (!d.breakStart && !sesiSetelahIstirahat) || !!d.breakEnd || !!d.clockOut || setelahIstirahatBelumBuka || this._isSessionExpired('breakEnd') || this._isAfterBreakLocked();
                     const elAfter = document.getElementById('after-break-time');
                     if (d.breakEnd) {
                         btnAfterBreak.classList.add('completed');
                         if (elAfter) { elAfter.textContent = d.breakEnd; elAfter.style.color = (d.breakEnd === 'Menunggu Approval') ? '#D97706' : ''; }
                     } else {
                         btnAfterBreak.classList.remove('completed');
-                        if (elAfter) { elAfter.textContent = '--:--'; elAfter.style.color = ''; }
+                        if (elAfter) { elAfter.textContent = (d.clockIn && this._isSessionExpired('breakEnd')) ? 'Tidak Hadir' : '--:--'; elAfter.style.color = ''; }
                     }
                 }
             }
