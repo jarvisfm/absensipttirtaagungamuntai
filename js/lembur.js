@@ -289,7 +289,7 @@ const lembur = {
                 <button class="lbr-btn" onclick="lembur.tolak('${d.id}')"><i class="fas fa-xmark"></i> Tolak</button></div>`;
         } else if (d.status === 'diterima' && !d.terlewat) {
             if (this._bisaClockIn(d, s)) {
-                isi = `<div class="lbr-box ok"><i class="fas fa-circle-check"></i> Clock-In lembur sudah dibuka. Pastikan GPS aktif${s.lokasi === 'Kantor' ? ' dan Anda berada di kantor' : ''}${s.kategori === 'Hari Kerja Biasa' ? ', serta absen Pulang reguler sudah dilakukan' : ''}.</div>
+                isi = `<div class="lbr-box ok"><i class="fas fa-circle-check"></i> Clock-In lembur sudah dibuka. Pastikan GPS aktif${s.lokasi === 'Kantor' ? ' dan Anda berada di kantor' : ''}. Jika hari ini Anda terjadwal absen, selesaikan sampai Pulang dulu.</div>
                     <div class="lbr-acts"><button class="lbr-btn pri block" onclick="lembur.clockIn('${d.id}')"><i class="fas fa-camera"></i> Selfie &amp; Clock-In Lembur</button></div>`;
             } else {
                 isi = `<div class="lbr-box warn"><i class="fas fa-hourglass-half"></i> Clock-In dibuka <b>${this._e(this._kapanBuka(d, s))}</b> (15 menit sebelum jadwal).</div>
@@ -414,7 +414,7 @@ const lembur = {
             <div class="lbr-note">💡 <b>Validasi sistem:</b> hari kerja biasa maksimal 4 jam/hari dan semua hari maksimal 18 jam/minggu (PP 35/2021) - lebih dari itu butuh persetujuan Manajer. SPL diinput minimal 2 jam sebelum mulai. Karyawan yang sedang Cuti/Sakit/Izin otomatis tidak muncul.</div>
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
-                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional']], f.kategori)}</select></div>
+                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa (1,5x & 2x)'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional (2x - 4x)']], f.kategori)}</select></div>
                 <div class="lbr-f"><label>Jam mulai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamMulai)}" oninput="lembur.setJam('jamMulai', this)" onblur="lembur.setJam('jamMulai', this, true)"></div>
                 <div class="lbr-f"><label>Jam selesai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamSelesai)}" oninput="lembur.setJam('jamSelesai', this)" onblur="lembur.setJam('jamSelesai', this, true)"></div>
             </div>
