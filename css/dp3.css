@@ -234,3 +234,16 @@ table.dp3p-id td.lb { width: 45%; }
     .dp3p-paper:last-child { break-after: auto; page-break-after: auto; }
     .dp3p-paper, .dp3p-paper * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ── TTD (tanda tangan) ── */
+.dp3-ttd { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border-color, #e5e7eb); }
+.dp3-ttd-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.9rem; }
+.dp3-pad {
+    display: block; width: 100%; max-width: 360px; aspect-ratio: 360 / 140; background: #fff;
+    border: 1px dashed #9ca3af; border-radius: 10px; touch-action: none; cursor: crosshair;
+}
+/* TTD di lembar cetak: ditaruh di ruang kosong di atas nama (tidak menggeser tata letak) */
+.dp3p-sign .nm { position: relative; }
+.dp3p-sign .nm .ttd { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); height: 11mm; max-width: 45mm; object-fit: contain; }
+.dp3p-nilai .sign .sp { text-align: center; }
+.dp3p-nilai .sign .sp .ttd { height: 15mm; max-width: 100%; object-fit: contain; }
