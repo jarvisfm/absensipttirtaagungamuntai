@@ -8,11 +8,29 @@
     ];
     const sudah = new Set();   // tiap sesi hanya dibuka otomatis sekali (tidak berulang kalau ditutup)
     let statusBuka, siapSejak = 0, tombolTerakhir = null, batasAnimasi = 0;
+    // Kamera hanya boleh terbuka sendiri kalau user MEMANG sedang membuka menu Absensi.
+    // Perpindahan ke Absensi yang dipicu proses simpan di latar belakang (setelah absen,
+    // atau saat absen gagal) tidak dihitung, supaya user yang sudah pindah menu tidak
+    // ditarik balik lalu dihadapkan dengan kamera.
+    const JEDA_MASUK = 1500;    // user harus sudah diam di Absensi selama ini
+    const JEDA_SIMPAN = 8000;   // jeda setelah proses simpan selesai
+    let masukSejak = 0;         // kapan user tiba di halaman Absensi (0 = tidak sedang di sana)
+    let tundaSampai = 0;        // sampai kapan buka-otomatis ditahan
+    let kosongSejak = 0;        // kapan halaman kamera mulai terlihat tanpa sesi absen
     const aktif = id => !!document.getElementById(id)?.classList.contains('active');
 
     function cek() {
         const a = window.absensi;
-        if (!a || !aktif('page-absensi') || document.hidden || !a._pageDataLoaded) return;
+        // Halaman kamera yang terbuka tanpa sesi absen (mis. aplikasi dimuat ulang saat
+        // kamera terbuka) hanya menampilkan layar kosong - arahkan kembali ke Absensi.
+        const fr = window.faceRecognition;
+        if (aktif('page-face-recognition') && fr && !fr.currentAction && !fr.stream && !fr.photoCaptured) {
+            if (!kosongSejak) kosongSejak = Date.now();
+            else if (Date.now() - kosongSejak > 2500) { kosongSejak = 0; router.navigate('absensi'); }
+        } else kosongSejak = 0;
+
+        if (a && a._pendingAction) tundaSampai = Date.now() + JEDA_SIMPAN;
+        if (!a || !aktif('page-absensi') || router.currentPage !== 'absensi' || document.hidden || !a._pageDataLoaded) return;
 
         // Segarkan tombol begitu ada sesi yang baru buka.
         const kini = a._getSessions().map(s => a._isSessionOpen(s.opensAt)).join();
@@ -27,6 +45,7 @@
             tombolTerakhir = null;
         }
 
+        if (!masukSejak || Date.now() - masukSejak < JEDA_MASUK || Date.now() < tundaSampai) return;
         if (Date.now() < siapSejak || a._pendingAction || a.currentState === 'excused' || !a._hasProfilePhoto()) return;
         // Jangan menyela kalau ada dialog yang sedang terbuka.
         const dialog = [...document.querySelectorAll('.modal-overlay, .fm-overlay')];
@@ -45,9 +64,32 @@
         }
     }
 
+    // Hanya MENGAMATI router.showPage (kode aslinya tetap dipanggil apa adanya).
+    function amatiNavigasi() {
+        if (typeof router === 'undefined' || router.__akDiamati) return;
+        router.__akDiamati = true;
+        const asli = router.showPage;
+        router.showPage = function (page, ...sisa) {
+            const sebelum = this.currentPage;
+            const a = window.absensi;
+            if (page === 'absensi' && sebelum !== 'absensi') {
+                // Tiba di Absensi: dianggap pilihan user hanya kalau tidak ada proses simpan
+                // yang sedang berjalan dan bukan datang dari halaman kamera.
+                const dariSimpan = !!(a && a._pendingAction);
+                if (dariSimpan) tundaSampai = Date.now() + JEDA_SIMPAN;
+                masukSejak = Date.now();
+            } else if (page !== 'absensi') {
+                masukSejak = 0;
+            }
+            return asli.call(this, page, ...sisa);
+        };
+    }
+
     function pasang() {
         const halaman = document.getElementById('page-face-recognition');
         if (!halaman) return;
+        amatiNavigasi();
+        if (aktif('page-absensi') && !masukSejak) masukSejak = Date.now();
 
         const tutup = document.createElement('button');
         tutup.type = 'button';
