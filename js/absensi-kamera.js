@@ -6,7 +6,10 @@
         ['clockIn', 'btn-clock-in'], ['breakStart', 'btn-break'],
         ['breakEnd', 'btn-after-break'], ['clockOut', 'btn-clock-out']
     ];
-    const sudah = new Set();   // tiap sesi hanya dibuka otomatis sekali (tidak berulang kalau ditutup)
+    // Kamera dibuka otomatis SEKALI tiap kali user masuk ke menu Absensi. Kalau ditutup (✕),
+    // tidak dibuka lagi selama user masih di Absensi; begitu pindah menu lalu kembali,
+    // kamera muncul lagi - terus begitu sampai sesinya terisi.
+    let sudahKunjungan = false;
     let statusBuka, siapSejak = 0, tombolTerakhir = null, batasAnimasi = 0;
     // Kamera hanya boleh terbuka sendiri kalau user MEMANG sedang membuka menu Absensi.
     // Perpindahan ke Absensi yang dipicu proses simpan di latar belakang (setelah absen,
@@ -45,7 +48,7 @@
             tombolTerakhir = null;
         }
 
-        if (!masukSejak || Date.now() - masukSejak < JEDA_MASUK || Date.now() < tundaSampai) return;
+        if (sudahKunjungan || !masukSejak || Date.now() - masukSejak < JEDA_MASUK || Date.now() < tundaSampai) return;
         if (Date.now() < siapSejak || a._pendingAction || a.currentState === 'excused' || !a._hasProfilePhoto()) return;
         // Jangan menyela kalau ada dialog yang sedang terbuka.
         const dialog = [...document.querySelectorAll('.modal-overlay, .fm-overlay')];
@@ -56,9 +59,7 @@
             if (!btn || btn.disabled || !btn.offsetParent || a.attendanceData[field]) continue;
             const sesi = a._getSessions().find(s => s.field === field);
             if (!sesi) continue;
-            const kunci = [a.attendanceData.date, field, sesi.opensAt].join('|');
-            if (sudah.has(kunci)) continue;
-            sudah.add(kunci);
+            sudahKunjungan = true;
             btn.click();
             return;
         }
@@ -78,6 +79,9 @@
                 const dariSimpan = !!(a && a._pendingAction);
                 if (dariSimpan) tundaSampai = Date.now() + JEDA_SIMPAN;
                 masukSejak = Date.now();
+                // Datang dari menu lain = kunjungan baru, kamera boleh muncul lagi.
+                // Datang dari kamera (✕ / selesai absen) atau dari proses simpan = tidak.
+                sudahKunjungan = sebelum === 'face-recognition' || dariSimpan;
             } else if (page !== 'absensi') {
                 masukSejak = 0;
             }
