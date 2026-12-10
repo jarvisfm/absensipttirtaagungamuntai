@@ -694,10 +694,19 @@ const lembur = {
         h += `<div class="lbr-card lbr-tbl-wrap"><table class="lbr-tbl"><thead><tr><th>Nomor SPL</th><th>Tanggal</th><th>Pelaksana</th><th>Bagian</th><th>Rencana</th><th>Status</th><th>Efektif</th>${rekap ? '<th>Estimasi Upah</th>' : ''}<th></th></tr></thead><tbody>
             ${rows.map(r => `<tr><td>${this._e(r.s.nomorSurat)}</td><td>${this._e(this._tgl(r.s.tanggal))}</td><td><b>${this._e(r.d.userNama)}</b><br><small style="color:#64748B;">oleh ${this._e(r.s.pemberiNama)}</small></td>
             <td>${this._e(r.s.bagian)}</td><td>${this._e(r.s.jamMulai)} - ${this._e(r.s.jamSelesai)}</td><td>${r.s.status === 'Terbit' ? this._stDet(r.d) : this._stHdr(r.s.status)}</td>
-            <td>${r.d.status === 'terverifikasi' ? this._dur(r.d.durasiEfektifMenit) : '-'}</td>${rekap ? `<td>${r.d.status === 'terverifikasi' && r.d.nominalUpah !== undefined ? this._rp(r.d.nominalUpah) : '-'}</td>` : ''}
+            <td>${r.d.status === 'terverifikasi' ? this._dur(r.d.durasiEfektifMenit) : '-'}</td>${rekap ? `<td>${r.d.status === 'terverifikasi' && r.d.nominalUpah !== undefined ? this._rp(r.d.nominalUpah) : '-'}${r.d.canEditUpah ? ` <button class="lbr-btn sm" title="Edit upah" onclick="lembur.editUpah('${r.d.id}', ${Number(r.d.nominalUpah) || 0})"><i class="fas fa-pen"></i></button>` : ''}</td>` : ''}
             <td><button class="lbr-btn sm" onclick="lembur.cetak('${r.s.id}', '${tab}')"><i class="fas fa-print"></i></button></td></tr>`).join('')}
             </tbody></table></div>`;
         return h;
+    },
+
+    async editUpah(id, lama) {
+        const isi = await this._prompt({ judul: 'Edit Estimasi Upah', info: 'Nilai saat ini: ' + this._rp(lama), label: 'Upah baru (Rp), contoh: 150000 atau 150.000', tombol: 'Simpan', min: 1 });
+        if (isi === null) return;
+        const bersih = isi.replace(/^rp\.?\s*/i, '');
+        if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(bersih)) { this._toast('error', 'Isi dengan angka bulat, tanpa koma.'); return; }
+        const ok = await this._kirim('updateSplUpah', { detailId: id, nominal: bersih.replace(/\./g, '') }, 'Estimasi upah diperbarui.');
+        if (ok) this.loadTab(true, true);
     },
 
     _ensureXlsx() {
