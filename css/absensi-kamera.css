@@ -33,3 +33,13 @@ body:has(#page-face-recognition.fr-leaving) #page-absensi{display:block}
 @keyframes akDown{to{transform:translateY(100%)}}
 @keyframes akDone{40%{transform:scale(1.05);box-shadow:0 0 0 8px rgba(16,185,129,.28)}}
 @media (prefers-reduced-motion:reduce){#page-face-recognition,#page-face-recognition *,#page-absensi .ak-done{animation-duration:.01ms !important}}
+
+/* Susunan badge sesi: Masuk, Istirahat Keluar, Istirahat Masuk, Pulang - satu kolom, tidak sejajar (mobile & desktop) */
+#page-absensi .attendance-main-card .attendance-buttons{grid-template-columns:minmax(0,1fr)}
+#page-absensi .attendance-main-card .attendance-buttons .break-btn,
+#page-absensi .attendance-main-card .attendance-buttons .after-break-btn{
+  grid-column:1 / -1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:76px;padding:16px 18px}
+#page-absensi .attendance-main-card .attendance-buttons .break-btn .btn-icon,
+#page-absensi .attendance-main-card .attendance-buttons .after-break-btn .btn-icon{width:52px;height:52px;border-radius:16px;font-size:20px}
+#page-absensi .attendance-main-card .attendance-buttons .break-btn .btn-label,
+#page-absensi .attendance-main-card .attendance-buttons .after-break-btn .btn-label{font-size:16px}
