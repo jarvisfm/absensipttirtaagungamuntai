@@ -1,0 +1,35 @@
+/* Modal kamera absensi (mobile & desktop). Tampilan saja; id/class kamera tetap sama. */
+body:has(#page-face-recognition.active){overflow:hidden}
+body:has(#page-face-recognition.active) #page-absensi,
+body:has(#page-face-recognition.fr-leaving) #page-absensi{display:block}
+
+#page-face-recognition.active,#page-face-recognition.fr-leaving{display:flex;position:fixed;inset:0;z-index:1400;overflow-y:auto;padding:24px;
+  background:rgba(8,18,38,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:akFade .25s ease backwards}
+#page-face-recognition .face-rec-container{position:relative;width:100%;max-width:940px;margin:auto;padding:20px;border-radius:28px;
+  background:#F8FAFC;box-shadow:0 30px 70px -20px rgba(2,8,23,.6);animation:akIn .42s cubic-bezier(.2,.9,.25,1.1) backwards}
+#page-face-recognition .face-rec-header{margin:0 0 14px;padding:0 48px;text-align:center}
+#page-face-recognition .camera-preview{height:min(450px,50vh) !important}
+#page-face-recognition .ak-close{position:absolute;top:16px;right:16px;width:40px;height:40px;border:0;border-radius:50%;
+  background:#E2E8F0;color:#0F172A;font-size:16px;cursor:pointer;z-index:2}
+#page-face-recognition .ak-close:focus-visible{outline:3px solid #F97316;outline-offset:2px}
+
+#page-face-recognition.fr-leaving{pointer-events:none;animation:akFade .3s ease reverse forwards}
+#page-face-recognition.fr-leaving .face-rec-container{animation:akOut .3s ease-in forwards}
+
+/* Badge yang baru saja tercatat */
+#page-absensi .ak-done{animation:akDone 1.1s cubic-bezier(.2,.9,.25,1.2) 2}
+
+@media (max-width:768px){
+  #page-face-recognition.active,#page-face-recognition.fr-leaving{padding:0}
+  #page-face-recognition .face-rec-container{margin:auto 0 0;min-height:96dvh;border-radius:28px 28px 0 0;
+    padding:16px 12px calc(20px + env(safe-area-inset-bottom,0px));animation-name:akUp}
+  #page-face-recognition.fr-leaving .face-rec-container{animation:akDown .3s ease-in forwards}
+  #page-face-recognition .camera-preview{height:48dvh !important}
+}
+@keyframes akFade{from{opacity:0}to{opacity:1}}
+@keyframes akIn{from{opacity:0;transform:scale(.86) translateY(30px)}}
+@keyframes akOut{to{opacity:0;transform:scale(.86) translateY(30px)}}
+@keyframes akUp{from{transform:translateY(100%)}}
+@keyframes akDown{to{transform:translateY(100%)}}
+@keyframes akDone{40%{transform:scale(1.05);box-shadow:0 0 0 8px rgba(16,185,129,.28)}}
+@media (prefers-reduced-motion:reduce){#page-face-recognition,#page-face-recognition *,#page-absensi .ak-done{animation-duration:.01ms !important}}
