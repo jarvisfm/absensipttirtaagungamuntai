@@ -245,7 +245,9 @@ const kgb = {
             ${this._gajiBaris(x)}
             ${this._stepper(x.steps)}
             ${catAsmen ? `<div class="kg-cat"><i class="fas fa-comment-dots"></i><div><small>Catatan Asmen</small>${this._e(catAsmen)}</div></div>` : ''}
+            ${x.status === 'Ditolak' ? this._daftarKoreksi(x) : ''}
             <div class="kg-actions">
+                ${x.bisaPerbaiki ? `<button type="button" class="kg-btn kg-btn-primary" onclick="kgb.openPerbaikan('${this._e(x.id)}')"><i class="fas fa-pen-to-square"></i> Perbaiki &amp; Ajukan Ulang</button>` : ''}
                 <button type="button" class="kg-btn" onclick="kgb.openDetail('${this._e(x.id)}','${mode}')"><i class="fas fa-eye"></i> ${x.bisaAct ? 'Buka & Proses' : (x.bisaCatat ? 'Catat ' + this.JENIS[this._jenisOf(x)].catat : 'Lihat Detail')}</button>
                 ${x.bisaHapus ? `<button type="button" class="kg-btn kg-btn-danger" onclick="kgb.hapus('${this._e(x.id)}', this)"><i class="fas fa-trash"></i> Hapus</button>` : ''}
             </div>
@@ -664,10 +666,17 @@ const kgb = {
         if (!x) return;
         this._detailId = x.id;
         const cfg = (this.ctx.langkah || []).filter(s => s.key === x.langkahSaya)[0];
-        const files = x.berkas.map(b => `
+        const bisaKoreksi = x.bisaAct && cfg && cfg.aksi === 'putusan';
+        const files = x.berkas.map(b => `<div>
             <a class="kg-doc" href="${this._e(b.url)}" target="_blank" rel="noopener" onclick="return kgb.previewBerkas(this, event)" data-judul="${this._e(b.label)}">
                 <i class="fas ${/\.pdf$/i.test(b.nama) ? 'fa-file-pdf' : 'fa-file-lines'}"></i>
-                <div><b>${this._e(b.label)}</b><small>${this._e(b.nama || 'Buka berkas')}</small></div><i class="fas fa-arrow-up-right-from-square go"></i></a>`).join('');
+                <div><b>${this._e(b.label)}</b><small>${this._e(b.nama || 'Buka berkas')}</small></div><i class="fas fa-arrow-up-right-from-square go"></i></a>
+            ${this._tandaBerkas(b)}
+            ${bisaKoreksi ? `<div class="kg-kor">
+                <label><input type="checkbox" data-kor="${this._e(b.key)}" onchange="this.parentNode.nextElementSibling.hidden = !this.checked"> Perlu koreksi</label>
+                <input type="text" id="kg-kor-${this._e(b.key)}" maxlength="300" placeholder="Apa yang harus diperbaiki pada berkas ini?" hidden>
+            </div>` : ''}
+            </div>`).join('');
         let aksi = '';
         if (x.bisaAct && cfg) {
             aksi = cfg.aksi === 'putusan' ? `
@@ -731,13 +740,102 @@ const kgb = {
                 ${x.steps.filter(s => s.aksi === 'putusan' && s.catatan).map(s => `<div class="kg-cat"><i class="fas fa-comment-dots"></i><div><small>Catatan ${this._e(s.label)}</small>${this._e(s.catatan)}</div></div>`).join('')}
                 ${aksi}
                 ${catat}
+                ${x.bisaPerbaiki ? `<div class="kg-proc"><button type="button" class="kg-btn kg-btn-primary kg-wide" onclick="kgb.openPerbaikan('${this._e(x.id)}')"><i class="fas fa-pen-to-square"></i> Perbaiki &amp; Ajukan Ulang</button></div>` : ''}
             </div>`);
         if (x.bisaCatat) this._paintSlot('sk');
     },
 
+    // ── Koreksi berkas & ajukan ulang ──────────────────────
+    _tandaBerkas(b) {
+        if (b.koreksi) return `<div class="kg-flag no"><i class="fas fa-square-check"></i><span><b>Perlu diperbaiki:</b> ${this._e(b.catatanKoreksi)}</span></div>`;
+        if (b.diperbaiki) return `<div class="kg-flag ok"><i class="fas fa-rotate"></i><span><b>Sudah diganti.</b>${b.catatanKoreksi ? ' Koreksi sebelumnya: ' + this._e(b.catatanKoreksi) : ''}</span></div>`;
+        return '';
+    },
+    _daftarKoreksi(x) {
+        return x.berkas.filter(b => b.koreksi).map(b =>
+            `<div class="kg-flag no"><i class="fas fa-square-check"></i><span><b>${this._e(b.label)}:</b> ${this._e(b.catatanKoreksi)}</span></div>`).join('');
+    },
+
+    openPerbaikan(id) {
+        const x = this._find(id);
+        if (!x || !x.bisaPerbaiki) return;
+        this._slots = {};
+        const ada = x.berkas.some(b => b.koreksi);
+        const note = (x.steps.filter(s => s.aksi === 'putusan' && s.catatan)[0] || {}).catatan;
+        const rows = x.berkas.map((b, i) => `<div>
+            <div class="kg-slot" id="kg-slot-${b.key}">
+                <div class="kg-slot-lab"><span class="kg-num">${i + 1}</span><div><b>${this._e(b.label)}</b><small>${b.koreksi ? 'Wajib diganti' : 'Opsional'} &middot; sekarang: ${this._e(b.nama || '-')}</small></div></div>
+                <div class="kg-slot-act" id="kg-slot-act-${b.key}"></div>
+                <input type="file" id="kg-file-${b.key}" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onchange="kgb.pickFile('${b.key}', this)">
+            </div>${this._tandaBerkas(b.koreksi ? b : {})}</div>`).join('');
+        this._openModal(`
+            <div class="kg-mh"><div class="kg-mh-ic"><i class="fas fa-pen-to-square"></i></div><h3>Perbaiki Pengajuan ${this._e(this.JENIS[this._jenisOf(x)].kata)}</h3>
+                <button type="button" class="kg-x" onclick="kgb._closeModal()" aria-label="Tutup"><i class="fas fa-xmark"></i></button></div>
+            <div class="kg-mb">
+                ${note ? `<div class="kg-cat"><i class="fas fa-comment-dots"></i><div><small>Catatan penolakan</small>${this._e(note)}</div></div>` : ''}
+                <div class="kg-note"><i class="fas fa-circle-info"></i> ${ada ? 'Ganti semua berkas yang ditandai. Berkas lain tidak perlu diunggah ulang.' : 'Ganti berkas yang perlu diperbaiki sesuai catatan. Berkas lain tidak perlu diunggah ulang.'}</div>
+                <div class="kg-form" style="margin-top:12px"><label class="kg-full">Keterangan (opsional)<textarea id="kg-f-ket" rows="2" maxlength="1000">${this._e(x.keterangan)}</textarea></label></div>
+                <div class="kg-slots" style="margin-top:12px">${rows}</div>
+            </div>
+            <div class="kg-mf">
+                <button type="button" class="kg-btn" onclick="kgb._closeModal()">Batal</button>
+                <button type="button" class="kg-btn kg-btn-primary" onclick="kgb.kirimPerbaikan('${this._e(x.id)}')"><i class="fas fa-paper-plane"></i> Ajukan Ulang</button>
+            </div>`);
+        x.berkas.forEach(b => this._paintSlot(b.key));
+    },
+
+    async kirimPerbaikan(id) {
+        if (this._busy) return;
+        const x = this._find(id);
+        if (!x) return;
+        const kurang = x.berkas.filter(b => b.koreksi && !this._slots[b.key])[0];
+        if (kurang) { toast.error('Berkas wajib diganti: ' + kurang.label); return; }
+        const dipilih = x.berkas.filter(b => this._slots[b.key]);
+        if (!dipilih.length) { toast.error('Unggah minimal 1 berkas perbaikan.'); return; }
+        const ket = (this._$('kg-f-ket').value || '').trim();
+        this._busyShow('Mengunggah berkas...', `0 dari ${dipilih.length}`);
+        try {
+            let n = 0;
+            for (const b of dipilih) {
+                const s = this._slots[b.key];
+                if (!s.fileId) {
+                    s.status = 'upload'; this._paintSlot(b.key);
+                    const rd = s.packed || await (s.packPromise || this._readBase64(s.file));
+                    const res = await api.uploadKgbFile({ key: b.key, base64: rd.base64, mimeType: rd.mime, fileName: s.file.name });
+                    if (!res || !res.success) { s.status = 'err'; this._paintSlot(b.key); throw new Error((res && res.error) || `Gagal mengunggah "${b.label}"`); }
+                    s.fileId = res.fileId; s.nama = res.nama || s.file.name; s.status = 'done'; this._paintSlot(b.key);
+                }
+                this._busyShow('Mengunggah berkas...', `${++n} dari ${dipilih.length}`);
+            }
+            this._busyShow('Mengirim perbaikan...', 'Mohon tunggu');
+            const res = await api.ajukanKgb({
+                perbaikiId: id, keterangan: ket,
+                berkas: dipilih.map(b => ({ key: b.key, fileId: this._slots[b.key].fileId, nama: this._slots[b.key].nama }))
+            });
+            if (!res || !res.success) throw new Error((res && res.error) || 'Gagal mengirim perbaikan');
+            this._busyOk('Perbaikan terkirim');
+            await new Promise(r => setTimeout(r, 900));
+            this._busyHide();
+            this._closeModal();
+            await this.refresh();
+            toast.success(res.message || 'Perbaikan berhasil dikirim.');
+        } catch (e) {
+            this._busyHide();
+            toast.error(e.message || 'Gagal mengirim perbaikan');
+        }
+    },
+
     async proses(id, tindakan) {
         if (this._busy) return;
-        const catatan = this._$('kg-catatan') ? this._$('kg-catatan').value.trim() : '';
+        let catatan = this._$('kg-catatan') ? this._$('kg-catatan').value.trim() : '';
+        const koreksi = Array.from(document.querySelectorAll('#kg-overlay [data-kor]:checked'))
+            .map(c => ({ key: c.dataset.kor, catatan: this._$('kg-kor-' + c.dataset.kor).value.trim() }));
+        if (tindakan === 'setuju' && koreksi.length) { toast.error('Masih ada berkas yang dicentang koreksi. Hapus centangnya atau pilih Tolak.'); return; }
+        if (tindakan === 'tolak') {
+            const kosong = koreksi.filter(k => !k.catatan)[0];
+            if (kosong) { toast.error('Isi catatan untuk setiap berkas yang dicentang koreksi.'); this._$('kg-kor-' + kosong.key).focus(); return; }
+            if (!catatan && koreksi.length) catatan = 'Perbaiki berkas yang ditandai.';
+        }
         if (tindakan === 'tolak' && !catatan) { toast.error('Catatan alasan penolakan wajib diisi.'); this._$('kg-catatan').focus(); return; }
         const x = this._find(id);
         const nama = x ? x.pemohonNama : 'pemohon';
@@ -751,7 +849,7 @@ const kgb = {
         if (!(await this._confirm(cf))) return;
         this._busyShow('Memproses...', 'Mohon tunggu');
         try {
-            const res = await api.prosesKgb({ id, tindakan, catatan });
+            const res = await api.prosesKgb({ id, tindakan, catatan, koreksi: tindakan === 'tolak' ? koreksi : [] });
             if (!res || !res.success) throw new Error((res && res.error) || 'Gagal memproses');
             this._busyOk(res.message || 'Berhasil');
             await new Promise(r => setTimeout(r, 800));
