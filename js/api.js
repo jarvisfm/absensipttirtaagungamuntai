@@ -837,6 +837,9 @@ const api = {
     async saveDp3(data) {
         return this.request('saveDp3', data);
     },
+    async saveDp3Ttd(data) {
+        return this.request('saveDp3Ttd', data);
+    },
     async submitSanggahanAbsensi(data) {
         return this.request('submitSanggahanAbsensi', data);
     },
