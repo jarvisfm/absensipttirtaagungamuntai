@@ -259,3 +259,14 @@ body.kg-lock{overflow:hidden}
 .kg-pv-x:hover{background:#E2E8F0}
 .kg-pv-b{flex:1;padding:10px 14px 14px;min-height:0}
 .kg-pv-b iframe{width:100%;height:100%;border:1px solid #E2E8F0;border-radius:10px;background:#1c1c1c}
+
+/* Koreksi berkas pada pengajuan yang ditolak */
+.kg-flag{display:flex;gap:8px;align-items:flex-start;margin:6px 0 0;padding:8px 10px;border-radius:10px;font-size:.78rem;line-height:1.45;overflow-wrap:anywhere}
+.kg-flag i{margin-top:3px}
+.kg-flag.no{background:#FEF2F2;color:#991B1B;border:1px solid #FECACA}
+.kg-flag.ok{background:#F0FDF4;color:#166534;border:1px solid #BBF7D0}
+.kg-kor{margin:6px 2px 4px;font-size:.8rem;color:#334155}
+.kg-kor label{display:inline-flex;align-items:center;gap:7px;font-weight:700;cursor:pointer}
+.kg-kor label input{width:17px;height:17px;accent-color:#EF4444}
+.kg-kor input[type=text]{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border:1.5px solid #FECACA;border-radius:9px;font-family:inherit;font-size:.82rem}
+.kg-kor input[type=text][hidden]{display:none}
