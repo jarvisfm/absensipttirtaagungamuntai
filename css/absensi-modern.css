@@ -25,7 +25,7 @@ body:has(#page-dashboard .welcome-card.evening) #page-absensi {
 #page-absensi .absensi-container { --abs-overlap: 72px; --abs-gap: 0px; }
 #page-absensi .absensi-container:has(
     #dinas-luar-info:not([style*="none"]), #excused-info:not([style*="none"]), #holiday-badge-info:not([style*="none"]),
-    #pending-save-info:not([style*="none"]), #offline-queue-banner:not([style*="none"]), #reabsen-sanggahan-card:not([style*="none"])) { --abs-overlap: 0px; --abs-gap: 14px; }
+    #pending-save-info:not([style*="none"]), #offline-queue-banner:not([style*="none"]), #offline-queue-failed:not([style*="none"]), #reabsen-sanggahan-card:not([style*="none"])) { --abs-overlap: 0px; --abs-gap: 14px; }
 
 /* ---------- Hero (shift + jam) ---------- */
 #page-absensi .absensi-header {
