@@ -100,6 +100,7 @@ const dp3 = {
                 // Pastikan tab yang aktif valid untuk role ini
                 if (!d.canAssess) this.state.tab = 'saya';
                 else if (this.state.tab === 'saya' && !d.canBeAssessed) this.state.tab = 'menilai';
+                if (this.state.tab === 'ttd' && !(d.me && d.me.role === 'direktur')) this.state.tab = 'menilai';
             }
         } catch (err) {
             console.error('Gagal memuat DP3:', err);
@@ -150,9 +151,15 @@ const dp3 = {
                     <button class="dp3-tab ${s.tab === 'saya' ? 'active' : ''}" onclick="dp3.setTab('saya')">
                         <i class="fas fa-award"></i> Hasil Penilaian Saya
                     </button>` : ''}
+                    ${d.me && d.me.role === 'direktur' ? `
+                    <button class="dp3-tab ${s.tab === 'ttd' ? 'active' : ''}" onclick="dp3.setTab('ttd')">
+                        <i class="fas fa-signature"></i> TTD Direktur
+                    </button>` : ''}
                 </div>`;
             }
-            body = tabs + (s.tab === 'menilai' && d.canAssess ? this._renderBawahan(d) : this._renderHasilSaya(d));
+            const isTtdTab = s.tab === 'ttd' && d.canAssess && d.me && d.me.role === 'direktur';
+            body = tabs + (isTtdTab ? this._renderTtdDirektur(d)
+                : (s.tab === 'menilai' && d.canAssess ? this._renderBawahan(d) : this._renderHasilSaya(d)));
         }
 
         root.innerHTML = `
@@ -170,6 +177,141 @@ const dp3 = {
                 </div>
                 ${body}
             </div>`;
+
+        // Kanvas TTD di tab "TTD Direktur" baru ada di DOM setelah innerHTML di atas
+        if (d && !s.loading && !s.error && s.tab === 'ttd' && d.me && d.me.role === 'direktur') {
+            this._padInit('dp3-pad-dir', (d.ttd || {})[String(d.me.id)]);
+        }
+    },
+
+    // ── TTD (tanda tangan) ──────────────────────────────────────
+    // Hanya terima PNG data URL yang bersih (dipakai sebagai src gambar di cetakan)
+    _ttdImg(url) {
+        if (!url || !/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(String(url))) return '';
+        return `<img class="ttd" src="${url}" alt="">`;
+    },
+
+    _ttdOf(id) {
+        const m = this.state.data && this.state.data.ttd;
+        return (m && id != null && m[String(id)]) || '';
+    },
+
+    // Kanvas tanda tangan (jari / mouse / stylus). `saved` = TTD tersimpan (data URL) yang ditampilkan dulu.
+    _padInit(canvasId, saved) {
+        const c = document.getElementById(canvasId);
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111827';
+        const pad = { c, ctx, drawing: false, dirty: false, hasInk: false };
+        this._pad = pad;
+        if (saved) {
+            const img = new Image();
+            img.onload = () => {
+                if (this._pad !== pad || pad.dirty) return;
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                pad.hasInk = true;
+            };
+            img.src = saved;
+        }
+        const pos = (ev) => {
+            const r = c.getBoundingClientRect();
+            return { x: (ev.clientX - r.left) * c.width / r.width, y: (ev.clientY - r.top) * c.height / r.height };
+        };
+        c.addEventListener('pointerdown', (ev) => {
+            ev.preventDefault();
+            try { c.setPointerCapture(ev.pointerId); } catch (e) { /* abaikan */ }
+            pad.drawing = true; pad.dirty = true; pad.hasInk = true;
+            const p = pos(ev);
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 0.01, p.y); ctx.stroke();
+        });
+        c.addEventListener('pointermove', (ev) => {
+            if (!pad.drawing) return;
+            ev.preventDefault();
+            const p = pos(ev);
+            ctx.lineTo(p.x, p.y); ctx.stroke();
+        });
+        const stop = () => { pad.drawing = false; };
+        c.addEventListener('pointerup', stop);
+        c.addEventListener('pointercancel', stop);
+        c.addEventListener('pointerleave', stop);
+    },
+
+    padClear() {
+        const pad = this._pad;
+        if (!pad) return;
+        pad.ctx.clearRect(0, 0, pad.c.width, pad.c.height);
+        pad.dirty = true; pad.hasInk = false;
+    },
+
+    // undefined = tidak ada perubahan (jangan kirim), '' = TTD dihapus, string = PNG baru, null = terlalu besar
+    _padValue() {
+        const pad = this._pad;
+        if (!pad || !pad.dirty) return undefined;
+        if (!pad.hasInk) return '';
+        const url = pad.c.toDataURL('image/png');
+        if (url.length > 45000) {
+            toast.error('TTD terlalu rumit. Tekan Hapus lalu tanda tangan lagi dengan goresan lebih sederhana.');
+            return null;
+        }
+        return url;
+    },
+
+    _renderTtdDirektur(d) {
+        const rows = (d.semuaPenilaian || []).map(r => {
+            const dn = r.dinilai || {}, pen = r.penilai || {};
+            return `<tr>
+                <td><b>${this._e(dn.nama || '-')}</b><div class="dp3-muted">${this._e(dn.jabatan || '-')}</div></td>
+                <td>${this._e(pen.nama || '-')}</td>
+                <td class="num"><span class="dp3-chip ${this._chipClass(r.sebutan)}">${this._fmt(r.rataRata)} &middot; ${this._e(r.sebutan)}</span></td>
+                <td class="num"><button class="dp3-btn" onclick="dp3.print('${this._e(String(dn.id))}')"><i class="fas fa-print"></i> Cetak</button></td>
+            </tr>`;
+        }).join('');
+        const ada = !!this._ttdOf(d.me.id);
+        return `
+            <div class="dp3-card">
+                <h3 style="margin:0 0 4px;">TTD Direktur</h3>
+                <p class="dp3-muted" style="margin:0 0 10px;">Tanda tangan <b>sekali saja</b> di sini. TTD ini otomatis tampil pada kolom
+                &ldquo;Atasan Pejabat Penilai&rdquo; di cetakan DP3 <b>semua</b> penilaian Manajer dan Asmen tahun ${d.tahun} (yang sudah maupun yang akan dinilai).</p>
+                <canvas id="dp3-pad-dir" class="dp3-pad" width="360" height="140"></canvas>
+                <div class="dp3-actions" style="margin-top:10px;">
+                    <button class="dp3-btn" onclick="dp3.padClear()"><i class="fas fa-eraser"></i> Hapus</button>
+                    <button class="dp3-btn primary" id="dp3-btn-ttd" onclick="dp3.saveTtd()"><i class="fas fa-check"></i> Simpan TTD</button>
+                </div>
+                <p class="dp3-hint">${ada ? 'TTD Anda sudah tersimpan. Gambar ulang lalu Simpan untuk menggantinya.' : 'Belum ada TTD tersimpan.'}</p>
+            </div>
+            <div class="dp3-card" style="margin-top:12px;">
+                <h3 style="margin:0 0 8px;">Penilaian yang memuat TTD Anda (${(d.semuaPenilaian || []).length})</h3>
+                ${rows ? `<div style="overflow-x:auto;"><table class="dp3-table">
+                    <thead><tr><th>Yang Dinilai</th><th>Pejabat Penilai</th><th class="num">Nilai</th><th class="num"></th></tr></thead>
+                    <tbody>${rows}</tbody></table></div>`
+                    : `<div class="dp3-muted">Belum ada penilaian Manajer/Asmen untuk tahun ${d.tahun}.</div>`}
+            </div>`;
+    },
+
+    async saveTtd() {
+        const v = this._padValue();
+        if (v === null) return;
+        if (v === undefined) { toast.info('Belum ada perubahan TTD'); return; }
+        const btn = document.getElementById('dp3-btn-ttd');
+        const original = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...'; }
+        try {
+            const res = await api.saveDp3Ttd({ employeeId: this._myEmployeeId(), ttd: v });
+            if (!res || !res.success) {
+                toast.error((res && (res.userMessage || res.error)) || 'Gagal menyimpan TTD');
+            } else {
+                const d = this.state.data;
+                d.ttd = d.ttd || {};
+                if (v) d.ttd[String(d.me.id)] = v; else delete d.ttd[String(d.me.id)];
+                toast.success(v ? 'TTD Direktur tersimpan' : 'TTD dihapus');
+                this.render();
+                return;
+            }
+        } catch (err) {
+            console.error('Gagal menyimpan TTD:', err);
+            toast.error('Terjadi kesalahan saat menyimpan TTD');
+        }
+        if (btn) { btn.disabled = false; btn.innerHTML = original; }
     },
 
     _roleHint(role) {
@@ -308,6 +450,12 @@ const dp3 = {
                         <div><b id="dp3-sum-sebutan">-</b><span>Sebutan</span></div>
                     </div>
                     <p class="dp3-hint">Isi angka bulat 1&ndash;100. Sebutan: 1&ndash;50 Kurang, 51&ndash;60 Sedang, 61&ndash;75 Cukup, 76&ndash;90 Baik, 91&ndash;100 Amat Baik.</p>
+                    <div class="dp3-ttd">
+                        <div class="dp3-ttd-h"><b>Tanda Tangan Anda (Pejabat Penilai)</b>
+                            <button type="button" class="dp3-btn" onclick="dp3.padClear()"><i class="fas fa-eraser"></i> Hapus</button></div>
+                        <canvas id="dp3-pad" class="dp3-pad" width="360" height="140"></canvas>
+                        <p class="dp3-hint" style="margin-top:6px;">Tanda tangan dengan jari atau mouse. TTD tersimpan dan otomatis tampil di cetakan DP3 penilaian yang Anda nilai.</p>
+                    </div>
                     <div class="dp3-modal-foot">
                         <button class="dp3-btn" onclick="dp3.closeForm()">Batal</button>
                         <button class="dp3-btn primary" id="dp3-btn-save" onclick="dp3.save()"><i class="fas fa-check"></i> Simpan Penilaian</button>
@@ -315,6 +463,7 @@ const dp3 = {
                 </div>
             </div>`;
         m.classList.add('open');
+        this._padInit('dp3-pad', this._ttdOf(this._myEmployeeId()));
         this.recalc();
         const first = document.getElementById('dp3-in-' + this.CRITERIA[0].key);
         if (first) setTimeout(() => first.focus(), 50);
@@ -362,17 +511,21 @@ const dp3 = {
             if (bad) bad.focus();
             return;
         }
+        const ttd = this._padValue();
+        if (ttd === null) return;
         this.state.saving = true;
         const btn = document.getElementById('dp3-btn-save');
         const original = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...'; }
         try {
-            const res = await api.saveDp3({
+            const payload = {
                 penilaiId: this._myEmployeeId(),
                 employeeId: this.state.editingId,
                 tahun: this.state.tahun,
                 nilai: vals
-            });
+            };
+            if (ttd !== undefined) payload.ttd = ttd;
+            const res = await api.saveDp3(payload);
             if (!res || !res.success) {
                 toast.error((res && (res.userMessage || res.error)) || 'Gagal menyimpan penilaian');
                 if (btn) { btn.disabled = false; btn.innerHTML = original; }
@@ -381,6 +534,11 @@ const dp3 = {
             }
             const sub = this._findSub(this.state.editingId);
             if (sub) sub.record = res.data;
+            if (ttd !== undefined && this.state.data) {
+                const tm = this.state.data.ttd = this.state.data.ttd || {};
+                const myId = String(this._myEmployeeId());
+                if (ttd) tm[myId] = ttd; else delete tm[myId];
+            }
             toast.success(res.updated ? 'Penilaian diperbarui' : 'Penilaian tersimpan');
             this.closeForm();
             this.render();
@@ -398,7 +556,9 @@ const dp3 = {
         if (!d) return null;
         if (who === 'me') return d.myRecord;
         const sub = this._findSub(who);
-        return sub ? sub.record : null;
+        if (sub) return sub.record;
+        const dr = (d.semuaPenilaian || []).find(x => x.dinilai && String(x.dinilai.id) === String(who));
+        return dr || null;
     },
 
     _dash(v) {
@@ -460,7 +620,7 @@ const dp3 = {
             </table>
 
             <div class="sign">
-                <div>Pejabat Yang Menilai<div class="sp"></div><b>${this._dash(pen.nama)}</b></div>
+                <div>Pejabat Yang Menilai<div class="sp">${this._ttdImg(this._ttdOf(pen.id))}</div><b>${this._dash(pen.nama)}</b></div>
                 <div>Yang Dinilai<div class="sp"></div><b>${this._dash(dn.nama)}</b></div>
             </div>
 
@@ -556,7 +716,7 @@ const dp3 = {
                         <div class="dp3p-sign r">
                             <div>9. DIBUAT TANGGAL, ${tgl}</div>
                             <div class="c">PEJABAT PENILAI,</div>
-                            <div class="nm">${penKosong ? '' : this._dash(pen.nama)}</div>
+                            <div class="nm">${penKosong ? '' : this._ttdImg(this._ttdOf(pen.id))}${penKosong ? '' : this._dash(pen.nama)}</div>
                         </div>
                         <div class="dp3p-sign l" style="margin-top:2mm;">
                             <div>10. DITERIMA TANGGAL, ${tgl}</div>
@@ -566,7 +726,7 @@ const dp3 = {
                         <div class="dp3p-sign r" style="margin-top:2mm;">
                             <div>11. DITERIMA TANGGAL, ${tgl}</div>
                             <div class="c">ATASAN PEJABAT PENILAI</div>
-                            <div class="nm" style="margin-top:12mm;">${this._dash(ats.nama)}</div>
+                            <div class="nm" style="margin-top:12mm;">${ats.role === 'direktur' ? this._ttdImg(this._ttdOf(ats.id)) : ''}${this._dash(ats.nama)}</div>
                         </div>
                     </div>
                 </div>${rah}
