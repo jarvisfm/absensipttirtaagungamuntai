@@ -106,6 +106,8 @@
 .lbr-stat small{font-size:.72rem;color:#64748B;font-weight:600}
 
 /* kamera & dialog */
+/* jendela dialog ditempel ke <body>, di luar #lembur-root, jadi warna tombolnya harus didefinisikan lagi */
+.lbr-ov{--lbr-pri:#1b365d;--lbr-pri2:#2b547e;--lbr-acc:#0ea5e9;--lbr-ok:#10b981;--lbr-warn:#f59e0b;--lbr-bad:#ef4444}
 .lbr-ov{position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px}
 .lbr-dlg{background:#fff;border-radius:18px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
 .lbr-dlg h3{margin:0 0 4px;font-size:1.05rem;color:#0F172A}
