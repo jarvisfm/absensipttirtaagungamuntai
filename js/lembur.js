@@ -238,6 +238,7 @@ const lembur = {
             (this.data.saya || []).forEach(s => s.details.forEach(d => {
                 if (d.canClockOut || d.canResubmit) berkasUpload.mount('lbr-up-' + d.id);
             }));
+            this._jadwalkanBuka();
         }
         if (this.tab === 'buat') { this._paintCand(); this._paintSummary(); }
     },
@@ -291,7 +292,8 @@ const lembur = {
                 isi = `<div class="lbr-box ok"><i class="fas fa-circle-check"></i> Clock-In lembur sudah dibuka. Pastikan GPS aktif${s.lokasi === 'Kantor' ? ' dan Anda berada di kantor' : ''}${s.kategori === 'Hari Kerja Biasa' ? ', serta absen Pulang reguler sudah dilakukan' : ''}.</div>
                     <div class="lbr-acts"><button class="lbr-btn pri block" onclick="lembur.clockIn('${d.id}')"><i class="fas fa-camera"></i> Selfie &amp; Clock-In Lembur</button></div>`;
             } else {
-                isi = `<div class="lbr-box warn"><i class="fas fa-hourglass-half"></i> Clock-In dibuka pukul <b>${this._hm(new Date(d.clockInBukaMs).toISOString())}</b> WITA (${15} menit sebelum jadwal).</div>`;
+                isi = `<div class="lbr-box warn"><i class="fas fa-hourglass-half"></i> Clock-In dibuka <b>${this._e(this._kapanBuka(d, s))}</b> (15 menit sebelum jadwal).</div>
+                    <div class="lbr-acts"><button class="lbr-btn block" style="opacity:.6;" onclick="lembur.cobaClockIn('${d.id}')"><i class="fas fa-lock"></i> Selfie &amp; Clock-In Lembur</button></div>`;
             }
         } else if (d.status === 'berjalan') {
             isi = `<div class="lbr-box ok"><i class="fas fa-stopwatch"></i> Sedang lembur sejak <b>${this._hm(d.clockInAt)} WITA</b></div>
@@ -321,6 +323,33 @@ const lembur = {
             ${isi}
             <div class="lbr-acts"><button class="lbr-btn sm" onclick="lembur.cetak('${s.id}')"><i class="fas fa-print"></i> Lihat / Cetak SPL</button></div>
         </div>`;
+    },
+
+    // ── jendela waktu Clock-In ──────────────────────────────
+    _kapanBuka(d, s) {
+        const hari = s.tanggal === this._todayStr() ? 'hari ini' : this._tgl(s.tanggal);
+        return hari + ' pukul ' + this._hm(new Date(d.clockInBukaMs).toISOString()) + ' WITA';
+    },
+    // Tombol yang belum aktif tetap memberi jawaban saat ditekan.
+    cobaClockIn(id) {
+        let x = null;
+        (this.data.saya || []).forEach(s => s.details.forEach(d => { if (String(d.id) === String(id)) x = { s, d }; }));
+        if (!x) return;
+        if (this._bisaClockIn(x.d, x.s)) { this.render(); this.clockIn(id); return; }
+        this._toast('error', 'Belum bisa Clock-In. Baru dibuka ' + this._kapanBuka(x.d, x.s) + '.');
+    },
+    // Tampilkan tombol aktif tepat saat jendela terbuka, tanpa menunggu penyegaran 60 detik.
+    _jadwalkanBuka() {
+        clearTimeout(this._timerBuka);
+        const n = this._now();
+        const nanti = [];
+        (this.data.saya || []).forEach(s => s.details.forEach(d => {
+            if (s.status === 'Terbit' && d.status === 'diterima' && d.clockInBukaMs > n) nanti.push(d.clockInBukaMs - n);
+        }));
+        if (!nanti.length) return;
+        this._timerBuka = setTimeout(() => {
+            if (this.tab === 'saya' && !this._hasDraft()) this.render();
+        }, Math.min(Math.min(...nanti) + 500, 2147483647));
     },
 
     // ── aksi karyawan ───────────────────────────────────────
@@ -385,7 +414,7 @@ const lembur = {
             <div class="lbr-note">💡 <b>Validasi sistem:</b> hari kerja biasa maksimal 4 jam/hari dan semua hari maksimal 18 jam/minggu (PP 35/2021) - lebih dari itu butuh persetujuan Manajer. SPL diinput minimal 2 jam sebelum mulai. Karyawan yang sedang Cuti/Sakit/Izin otomatis tidak muncul.</div>
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
-                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional']], f.kategori)}</select></div>
+                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa (1,5x & 2x)'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional (2x - 4x)']], f.kategori)}</select></div>
                 <div class="lbr-f"><label>Jam mulai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamMulai)}" oninput="lembur.setJam('jamMulai', this)" onblur="lembur.setJam('jamMulai', this, true)"></div>
                 <div class="lbr-f"><label>Jam selesai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamSelesai)}" oninput="lembur.setJam('jamSelesai', this)" onblur="lembur.setJam('jamSelesai', this, true)"></div>
             </div>
