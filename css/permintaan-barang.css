@@ -179,3 +179,5 @@
 .pb-foto-view img { display: block; max-width: 94vw; max-height: 86vh; border-radius: 12px; background: #fff; }
 .pb-foto-close { position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; color: #111; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 @media print { .pb-foto-ov, .pb-foto-link { display: none !important; } }
+.pb-riwayat-filter { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .78rem; font-weight: 600; color: #92400E; }
+.pb-riwayat-filter select { flex: 1; max-width: 260px; padding: 5px 8px; border: 1px solid #FCD34D; border-radius: 8px; background: #fff; font: inherit; font-weight: 500; color: #333; }
