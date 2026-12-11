@@ -133,6 +133,17 @@ const izin = {
     // [PERUBAHAN 23 Nov 2026] true kalau karyawan yang sedang login berjadwal "Jaga Malam".
     // Dikenali dari nama Jenis Jadwal yang memuat "jaga malam" (tidak peka huruf besar/kecil) -
     // PERSIS aturan _isJagaMalamEmployee() di Leave.gs (dipakai backend untuk Cuti & Izin).
+    // [BARU 11 Des 2026] true kalau karyawan login berjadwal SATPAM / TRD / Operator (hari kerja 7 hari).
+    // PERSIS aturan _isWeekendWorkerEmployee() di Leave.gs.
+    _isWeekendWorker() {
+        try {
+            const u = auth.getCurrentUser();
+            return !!u && /^(operator|satpam|trd)\b/i.test(String(u.shift || '').trim());
+        } catch (e) {
+            return false;
+        }
+    },
+
     _isJagaMalam() {
         try {
             const u = auth.getCurrentUser();
@@ -168,9 +179,11 @@ const izin = {
         // jadi untuk mereka Sabtu TIDAK dilewati & bisa dipilih. Minggu tetap dilewati.
         // Jenis Jadwal lain tidak berubah (Sabtu & Minggu tetap dilewati).
         const sabtuHariKerja = this._isJagaMalam();
+        // [BARU 11 Des 2026] SATPAM/TRD/Operator berjadwal 7 hari: Sabtu DAN Minggu juga bisa dipilih.
+        const akhirPekanKerja = this._isWeekendWorker();
         while (allowed.length < 4) {
             const day = cursor.getDay(); // 0 = Minggu, 6 = Sabtu
-            const isWeekend = (day === 0 || (day === 6 && !sabtuHariKerja));
+            const isWeekend = !akhirPekanKerja && (day === 0 || (day === 6 && !sabtuHariKerja));
             const isSkippedToday = excludeToday && cursor.getTime() === todayTime;
             if (!isWeekend && !isSkippedToday) allowed.push(new Date(cursor));
             cursor.setDate(cursor.getDate() + 1);
