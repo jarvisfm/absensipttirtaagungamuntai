@@ -478,7 +478,44 @@ const permintaanBarang = {
         const rows = [];
         this.katalog.filter(cocok).forEach(k => k.riwayat.forEach(r => rows.push({ barang: k.nama, ...r })));
         rows.sort((a, b) => this._tglMs(b.tanggal) - this._tglMs(a.tanggal));
-        hint.innerHTML = this._riwayatBox(rows.slice(0, 5), 'Riwayat permintaan barang ini sebelumnya:');
+        this._rwRows = this._rwRows || {};
+        this._rwSel = this._rwSel || {};
+        this._rwRows[id] = rows;
+        this._renderRiwayatForm(id);
+    },
+
+    // Wilayah sebuah baris riwayat: field `wilayah` dari server, atau (data lama) segmen terakhir "Bagian / Sub / Wilayah".
+    _wilayahOf(r) {
+        if (r.wilayah) return String(r.wilayah).trim();
+        const p = String(r.unit || '').split(' / ');
+        return (p[p.length - 1] || '').trim();
+    },
+
+    // Isi kotak riwayat di form + filter Unit Wilayah (pilihan tersimpan per barang).
+    _renderRiwayatForm(id) {
+        const hint = document.getElementById('pb-hint-' + id);
+        if (!hint) return;
+        const all = (this._rwRows && this._rwRows[id]) || [];
+        const wilayah = Array.from(new Set(all.map(r => this._wilayahOf(r)).filter(Boolean))).sort();
+        let sel = (this._rwSel && this._rwSel[id]) || '';
+        if (sel && wilayah.indexOf(sel) === -1) sel = '';
+        if (this._rwSel) this._rwSel[id] = sel;
+        const rows = (sel ? all.filter(r => this._wilayahOf(r) === sel) : all).slice(0, 30);
+        const filter = wilayah.length > 1 ? `<label class="pb-riwayat-filter">Unit Wilayah
+            <select onchange="permintaanBarang.filterRiwayat(${id}, this.value)">
+                <option value="">Semua wilayah</option>
+                ${wilayah.map(w => `<option value="${this._e(w)}"${w === sel ? ' selected' : ''}>${this._e(w)}</option>`).join('')}
+            </select></label>` : '';
+        hint.innerHTML = all.length
+            ? (this._riwayatBox(rows, 'Riwayat permintaan barang ini sebelumnya:', filter)
+                || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> Riwayat permintaan barang ini sebelumnya:</div>${filter}<div class="pb-muted" style="font-size:.8rem;">Tidak ada riwayat untuk wilayah ini.</div></div>`)
+            : '';
+    },
+
+    filterRiwayat(id, wilayah) {
+        this._rwSel = this._rwSel || {};
+        this._rwSel[id] = wilayah || '';
+        this._renderRiwayatForm(id);
     },
 
     _tglMs(t) {
@@ -493,7 +530,7 @@ const permintaanBarang = {
         return d <= 0 ? 'hari ini' : d + ' hari lalu';
     },
 
-    _riwayatBox(rows, judul) {
+    _riwayatBox(rows, judul, filterHtml) {
         if (!rows.length) return '';
         const BATAS = 5;
         const tr = rows.map((r, i) => `<tr${i >= BATAS ? ' class="pb-r-extra" style="display:none"' : ''}>
@@ -503,7 +540,7 @@ const permintaanBarang = {
             <td>${this._e(r.unit || r.bagian || '-')}</td>
             <td class="c">${this._e(r.tanggal)}<small>${this._e(this._lalu(r.tanggal))}</small></td>
             <td class="c">${this._statusChip(r.status)}</td></tr>`).join('');
-        return `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${this._e(judul)}</div>
+        return `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${this._e(judul)}</div>${filterHtml || ''}
             <div class="pb-scroll"><table class="pb-table"><thead><tr><th>Barang</th><th>Jumlah</th><th>Nama Pemohon</th><th>Unit/Bagian</th><th>Tanggal</th><th>Status</th></tr></thead><tbody>${tr}</tbody></table></div>${rows.length > BATAS ? `<button type="button" class="pb-riwayat-more" data-total="${rows.length - BATAS}" onclick="permintaanBarang._toggleRiwayat(this)"><span>Tampilkan ${rows.length - BATAS} lainnya</span> <i class="fas fa-chevron-down"></i></button>` : ''}</div>`;
     },
 
