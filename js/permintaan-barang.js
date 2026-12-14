@@ -512,6 +512,31 @@ const permintaanBarang = {
             : '';
     },
 
+    // Riwayat di modal approval (Asmen / Manajer / Direktur) + filter Unit Wilayah.
+    _riwayatDetailHtml(p) {
+        const all = (p.riwayat || []).map(r => ({ ...r }));
+        if (!all.length) return '';
+        const wilayah = Array.from(new Set(all.map(r => this._wilayahOf(r)).filter(Boolean))).sort();
+        let sel = this._rwDetailSel || '';
+        if (sel && wilayah.indexOf(sel) === -1) sel = '';
+        this._rwDetailSel = sel;
+        const rows = sel ? all.filter(r => this._wilayahOf(r) === sel) : all;
+        const filter = wilayah.length > 1 ? `<label class="pb-riwayat-filter">Unit Wilayah
+            <select onchange="permintaanBarang.filterRiwayatDetail(this.value)">
+                <option value="">Semua wilayah</option>
+                ${wilayah.map(w => `<option value="${this._e(w)}"${w === sel ? ' selected' : ''}>${this._e(w)}</option>`).join('')}
+            </select></label>` : '';
+        const judul = 'Riwayat permintaan barang serupa sebelumnya:';
+        return this._riwayatBox(rows, judul, filter)
+            || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${judul}</div>${filter}<div style="font-size:.8rem;">Tidak ada riwayat untuk wilayah ini.</div></div>`;
+    },
+
+    filterRiwayatDetail(wilayah) {
+        this._rwDetailSel = wilayah || '';
+        const box = document.getElementById('pb-rw-detail');
+        if (box && this.detail) box.innerHTML = this._riwayatDetailHtml(this.detail);
+    },
+
     filterRiwayat(id, wilayah) {
         this._rwSel = this._rwSel || {};
         this._rwSel[id] = wilayah || '';
@@ -671,6 +696,7 @@ const permintaanBarang = {
     },
 
     _closeDetail() {
+        this._rwDetailSel = '';
         const ov = document.getElementById('pb-overlay');
         if (ov) ov.remove();
         this._sig = null;
@@ -713,7 +739,7 @@ const permintaanBarang = {
                     <span>Bagian</span><b>${this._e([p.bagian, p.subBidang, p.wilayah].filter(Boolean).join(' / ') || '-')}</b></div>
                 <h4 class="pb-h4">Daftar Barang</h4>
                 <div class="pb-scroll"><table class="pb-table"><thead><tr><th>No</th><th>Nama Barang</th><th>Jumlah</th><th>Satuan</th><th>Keterangan</th></tr></thead><tbody>${items}</tbody></table></div>
-                ${this._riwayatBox((p.riwayat || []).map(r => ({ ...r })), 'Riwayat permintaan barang serupa sebelumnya:')}
+                <div id="pb-rw-detail">${this._riwayatDetailHtml(p)}</div>
                 <h4 class="pb-h4">Keperluan</h4>
                 <div class="pb-box">${this._e(p.keperluan).replace(/\n/g, '<br>')}</div>
                 ${catatan}
