@@ -50,9 +50,19 @@
 // sekali.
 function _offlineQueueSendToServer(record) {
     const {
-        apiBaseUrl, localId, status, createdAt, attempts, lastError,
-        ...cleanPayload
+        apiBaseUrl, localId, status, createdAt, attempts, lastError, leaseUntil, direct,
+        ...rawPayload
     } = record;
+    // [PERBAIKAN Sinkron Offline] Buang field yang KOSONG (null / undefined / ''). Payload absen dibuat
+    // dari data halaman Absensi di HP; kalau halaman sempat dimuat saat offline, jam Masuk dsb di HP
+    // kosong (null) padahal SUDAH tersimpan di server. Dulu nilai kosong itu ikut terkirim dan MENIMPA
+    // data asli di server saat sinkron (mis. jam Masuk jadi hilang). Sekarang hanya field berisi yang dikirim.
+    const cleanPayload = {};
+    Object.keys(rawPayload).forEach((k) => {
+        const v = rawPayload[k];
+        if (v === null || v === undefined || v === '') return;
+        cleanPayload[k] = v;
+    });
     // PERBAIKAN: fetch TANPA batas waktu bisa menggantung selamanya di sinyal
     // lemah (HP "terhubung" tapi data tidak mengalir). Akibatnya flag
     // _isSyncing di bawah tidak pernah kembali false, dan SELURUH sinkron
@@ -144,10 +154,12 @@ const offlineQueue = {
     // atas). `opts.noJitter` dipakai tombol "Sinkron Sekarang" manual di
     // UI (lihat _wireManualSyncButton() di bawah) supaya tidak perlu
     // menunggu jitter acak saat memang sengaja diminta user.
+    // Mengembalikan: 'done' | 'busy' (sedang disinkron) | 'offline' | 'locked' (dipegang konteks lain, mis. Service Worker).
     async flushQueue(opts = {}) {
-        if (this._isSyncing) return;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (this._isSyncing) return 'busy';
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
 
+        let status = 'done';
         this._isSyncing = true;
         try {
             // [9 Nov 2026] KUNCI LINTAS-KONTEKS (Web Locks): halaman, tab lain, dan
@@ -159,7 +171,7 @@ const offlineQueue = {
             const locks = (typeof navigator !== 'undefined') ? navigator.locks : null;
             if (locks && typeof locks.request === 'function') {
                 await locks.request('taa-absensi-flush', { ifAvailable: true }, async (lock) => {
-                    if (!lock) return;
+                    if (!lock) { status = 'locked'; return; }
                     await this._flushLocked(opts);
                 });
             } else {
@@ -171,6 +183,25 @@ const offlineQueue = {
             this._isSyncing = false;
             this._notifyChange();
         }
+        return status;
+    },
+
+    // [PERBAIKAN Sinkron Offline] Absen dikirim lewat fetch langsung (bukan api.saveAttendance), jadi
+    // cache riwayat di HP (api._attHistMemo, 45 detik) tidak ikut dibuang - Riwayat Absensi tetap
+    // menampilkan data LAMA (tanpa absen yang baru disinkron). Dibuang di sini.
+    _buangCacheKlien() {
+        try { if (typeof api !== 'undefined' && api) api._attHistMemo = {}; } catch (e) { /* abaikan */ }
+    },
+
+    // Tunggu sampai antrean kosong (dipakai tombol "Sinkron Sekarang" saat proses dipegang Service Worker / proses lain).
+    async waitDrained(maxMs) {
+        const t0 = Date.now();
+        while (Date.now() - t0 < (maxMs || 20000)) {
+            await this._sleep(1500);
+            const left = await this.getPendingCount().catch(() => 0);
+            if (left === 0) return true;
+        }
+        return false;
     },
 
     async _flushLocked(opts) {
@@ -210,6 +241,15 @@ const offlineQueue = {
         if (syncedCount > 0 && typeof window !== 'undefined' && window.dispatchEvent) {
             window.dispatchEvent(new CustomEvent('offline-queue-synced', { detail: { count: syncedCount } }));
         }
+        // [PERBAIKAN Sinkron Offline] Sinkron lewat Service Worker (Background Sync) berjalan tanpa
+        // `window`, jadi halaman tidak pernah tahu absennya sudah terkirim (banner & tampilan tetap
+        // "menunggu"). Kabari semua halaman yang terbuka lewat postMessage.
+        if (syncedCount > 0 && typeof window === 'undefined' && typeof self !== 'undefined' && self.clients && self.clients.matchAll) {
+            try {
+                const cs = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+                cs.forEach((c) => c.postMessage({ type: 'offline-queue-synced', count: syncedCount }));
+            } catch (e) { /* abaikan */ }
+        }
         // Ada record yang masih "disewa" (dikirim langsung & mungkin tertinggal karena
         // app di-refresh): jadwalkan sinkron ulang begitu sewanya habis.
         if (waitLease > 0 && !this._retryTimer) {
@@ -225,6 +265,7 @@ const offlineQueue = {
                 // [Poin 4 - Manajemen Data] Sukses dikonfirmasi server ->
                 // langsung hapus dari IndexedDB supaya tidak menumpuk.
                 await offlineDB.remove(record.localId);
+                this._buangCacheKlien();
                 return 'ok';
             }
             // Penolakan SEMENTARA (server sibuk/antre) - jangan dianggap gagal
@@ -419,21 +460,56 @@ if (typeof window !== 'undefined') {
     // terlihat setelah halaman dimuat ulang manual).
     window.addEventListener('offline-queue-synced', (e) => {
         try { if (window.toast) toast.success(`${e.detail.count} absen offline berhasil disinkronkan ke server`); } catch (err) { /* abaikan */ }
+        // [PERBAIKAN Sinkron Offline] DULU di sini memanggil absensi.loadTodayAttendance() TANPA data
+        // (parameter pageData kosong) - fungsi itu lalu mengosongkan data absen hari ini & status jadi
+        // "belum absen" tanpa pernah membaca server lagi, sehingga setelah "Sinkron Sekarang" halaman
+        // Absensi tampak seperti absennya tidak tersimpan. Sekarang halaman dimuat ulang utuh dari server
+        // (sama seperti membuka menu Absensi), hanya kalau halaman Absensi sedang tampil.
         try {
-            if (window.absensi && typeof absensi.loadTodayAttendance === 'function' && document.getElementById('attendance-status')) {
-                Promise.resolve(absensi.loadTodayAttendance()).then(() => {
-                    if (typeof absensi.loadAttendanceHistory === 'function') absensi.loadAttendanceHistory();
-                    if (typeof absensi.updateUI === 'function') absensi.updateUI();
-                }).catch(() => {});
+            const el = document.getElementById('attendance-status');
+            if (window.absensi && typeof absensi.init === 'function' && el && el.offsetParent !== null) {
+                Promise.resolve(absensi.init()).catch(() => {});
             }
         } catch (err) { /* abaikan */ }
     });
+
+    // Kabar dari Service Worker (sinkron saat app tertutup / di background) - perlakukan sama seperti sinkron di halaman.
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+        navigator.serviceWorker.addEventListener('message', (ev) => {
+            if (!ev.data || ev.data.type !== 'offline-queue-synced') return;
+            offlineQueue._buangCacheKlien();
+            offlineQueue._notifyChange();
+            window.dispatchEvent(new CustomEvent('offline-queue-synced', { detail: { count: ev.data.count || 1 } }));
+        });
+    }
 
     // Tombol "Sinkron Sekarang" manual di banner (lihat index.html
     // #offline-queue-sync-btn) - pakai noJitter supaya langsung jalan
     // begitu ditekan, tidak ikut menunggu delay acak.
     document.addEventListener('DOMContentLoaded', () => {
         const btn = document.getElementById('offline-queue-sync-btn');
-        if (btn) btn.addEventListener('click', () => offlineQueue.flushQueue({ noJitter: true }));
+        if (btn) btn.addEventListener('click', async () => {
+            const say = (type, msg) => { try { if (window.toast && toast[type]) toast[type](msg); } catch (e) { /* abaikan */ } };
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                say('error', 'Belum ada koneksi internet. Absen Anda aman di HP dan akan terkirim otomatis begitu ada sinyal.');
+                return;
+            }
+            const label = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Menyinkronkan...';
+            try {
+                const st = await offlineQueue.flushQueue({ noJitter: true });
+                if (st === 'busy' || st === 'locked') {
+                    // sedang dikirim oleh proses lain - tunggu sampai antrean kosong
+                    const habis = await offlineQueue.waitDrained(25000);
+                    if (habis) window.dispatchEvent(new CustomEvent('offline-queue-synced', { detail: { count: 1 } }));
+                }
+                const sisa = await offlineQueue.getPendingCount().catch(() => 0);
+                if (sisa > 0) say('info', sisa + ' absen belum terkirim (sinyal lemah / server sibuk). Absen tetap aman di HP, coba lagi sebentar.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = label;
+            }
+        });
     });
 }
