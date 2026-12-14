@@ -372,7 +372,7 @@ const tukarJadwal = {
 
         // Tiap hari: sesi yang ada petugasnya saja (ditumpuk dalam 1 sel supaya muat di HP).
         let mineDays = 0;
-        let mineLeaveDays = 0;
+        let myLeaveDays = 0;
         let rows = '';
         for (let n = 1; n <= d.daysInMonth; n++) {
             const day = d.days[String(n)] || { sessions: {}, petugas: [] };
@@ -383,16 +383,21 @@ const tukarJadwal = {
             });
             if ((day.petugas || []).length) entries.push({ label: 'Petugas', time: '', ids: day.petugas });
             const mine = entries.some(en => en.ids.indexOf(me) !== -1);
-            if (mine) {
-                mineDays++;
-                if (leaveOn(me, n)) mineLeaveDays++;
-            }
-            if (this._jjvOnlyMe && !mine) continue;
-            const dow = new Date(Date.UTC(d.year, d.month - 1, n)).getUTCDay();
-            const cls = 'tj-jjv-row' + (n === todayNum ? ' today' : '') + (dow === 0 ? ' sun' : '') + (mine ? ' mine' : '');
+            if (mine) mineDays++;
             const showLabel = cols.length > 1 || entries.length > 1;
+            // Petugas unit yang Cuti/Izin hari ini tetapi tidak dijadwalkan: tampilkan di baris "Cuti / Izin".
+            const shown = {};
+            entries.forEach(en => en.ids.forEach(id => { shown[id] = true; }));
+            const lvIds = Object.keys(d.cutiIzin || {}).filter(id => !shown[id] && leaveOn(id, n))
+                .sort((a, b) => (a === me ? -1 : b === me ? 1 : name(a).localeCompare(name(b))));
+            if (lvIds.length) entries.push({ label: 'Cuti / Izin', time: '', ids: lvIds, leaveOnly: true });
+            const myLeave = !!leaveOn(me, n);
+            if (myLeave) myLeaveDays++;
+            if (this._jjvOnlyMe && !mine && !myLeave) continue;
+            const dow = new Date(Date.UTC(d.year, d.month - 1, n)).getUTCDay();
+            const cls = 'tj-jjv-row' + (n === todayNum ? ' today' : '') + (dow === 0 ? ' sun' : '') + (mine ? ' mine' : '') + (myLeave && !mine ? ' lvme' : '');
             const body = entries.length
-                ? entries.map(en => `<div class="tj-jjv-sess">${showLabel
+                ? entries.map(en => `<div class="tj-jjv-sess">${showLabel || en.leaveOnly
                     ? `<div class="tj-jjv-sl">${this._e(en.label)}${en.time ? ` <small>${this._e(en.time)}</small>` : ''}</div>` : ''}<div>${chips(en.ids, n)}</div></div>`).join('')
                 : '<span class="tj-jjv-none">-</span>';
             rows += `<tr class="${cls}"><td class="tj-jjv-tgl">${n}</td>` +
@@ -402,7 +407,7 @@ const tukarJadwal = {
         if (!rows) rows = '<tr><td colspan="3" class="tj-jjv-empty">Anda tidak terjadwal jaga di bulan ini.</td></tr>';
 
         return bar + note +
-            `<div class="tj-jjv-sum"><i class="fas fa-user-check"></i> Anda terjadwal jaga <b>${mineDays} hari</b> di ${this.BULAN[d.month - 1]} ${d.year}. Nama Anda ditandai hijau.${mineLeaveDays ? ` <b>${mineLeaveDays} hari</b> di antaranya Anda cuti/izin.` : ''} Petugas yang cuti/izin diberi penanda kuning.</div>` +
+            `<div class="tj-jjv-sum"><i class="fas fa-user-check"></i> Anda terjadwal jaga <b>${mineDays} hari</b> di ${this.BULAN[d.month - 1]} ${d.year}. Nama Anda ditandai hijau.${myLeaveDays ? ` Anda cuti/izin <b>${myLeaveDays} hari</b> di bulan ini.` : ''} Petugas yang cuti/izin diberi penanda kuning.</div>` +
             `<div class="tj-jjv-wrap"><table class="tj-jjv"><thead><tr><th>Tgl</th><th>Hari</th><th>Petugas jaga</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     },
 
