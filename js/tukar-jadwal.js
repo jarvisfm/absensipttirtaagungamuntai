@@ -348,8 +348,21 @@ const tukarJadwal = {
 
         const me = String(d.meId);
         const name = (id) => (d.people[id] && d.people[id].nama) ? d.people[id].nama : 'Petugas lain';
-        const chips = (ids) => ids.length
-            ? ids.map(id => `<span class="tj-jjv-chip${id === me ? ' me' : ''}">${this._e(name(id))}</span>`).join('')
+        // Cuti/Izin (disetujui) petugas `id` yang mencakup tanggal ke-n bulan ini, atau null.
+        const mm = ('0' + d.month).slice(-2);
+        const leaveOn = (id, n) => {
+            const list = d.cutiIzin && d.cutiIzin[id];
+            if (!list) return null;
+            const ds = `${d.year}-${mm}-${('0' + n).slice(-2)}`;
+            return list.find(p => p.start <= ds && ds <= p.end) || null;
+        };
+        const chips = (ids, n) => ids.length
+            ? ids.map(id => {
+                const lv = leaveOn(id, n);
+                const tag = lv ? `<em class="tj-jjv-lv">${this._e(lv.jenis)} ${lv.hari} hari</em>` : '';
+                const ttl = lv ? ` title="${this._e(name(id))}: ${this._e(lv.jenis)} ${lv.hari} hari (${this._e(lv.start)} s/d ${this._e(lv.end)}) - tidak bertugas selama cuti/izin"` : '';
+                return `<span class="tj-jjv-chip${id === me ? ' me' : ''}${lv ? ' leave' : ''}"${ttl}>${this._e(name(id))}${tag}</span>`;
+            }).join('')
             : '<span class="tj-jjv-none">-</span>';
         const cols = d.sessions || [];
         const tp = String(d.today || '').split('-');
@@ -359,6 +372,7 @@ const tukarJadwal = {
 
         // Tiap hari: sesi yang ada petugasnya saja (ditumpuk dalam 1 sel supaya muat di HP).
         let mineDays = 0;
+        let mineLeaveDays = 0;
         let rows = '';
         for (let n = 1; n <= d.daysInMonth; n++) {
             const day = d.days[String(n)] || { sessions: {}, petugas: [] };
@@ -369,14 +383,17 @@ const tukarJadwal = {
             });
             if ((day.petugas || []).length) entries.push({ label: 'Petugas', time: '', ids: day.petugas });
             const mine = entries.some(en => en.ids.indexOf(me) !== -1);
-            if (mine) mineDays++;
+            if (mine) {
+                mineDays++;
+                if (leaveOn(me, n)) mineLeaveDays++;
+            }
             if (this._jjvOnlyMe && !mine) continue;
             const dow = new Date(Date.UTC(d.year, d.month - 1, n)).getUTCDay();
             const cls = 'tj-jjv-row' + (n === todayNum ? ' today' : '') + (dow === 0 ? ' sun' : '') + (mine ? ' mine' : '');
             const showLabel = cols.length > 1 || entries.length > 1;
             const body = entries.length
                 ? entries.map(en => `<div class="tj-jjv-sess">${showLabel
-                    ? `<div class="tj-jjv-sl">${this._e(en.label)}${en.time ? ` <small>${this._e(en.time)}</small>` : ''}</div>` : ''}<div>${chips(en.ids)}</div></div>`).join('')
+                    ? `<div class="tj-jjv-sl">${this._e(en.label)}${en.time ? ` <small>${this._e(en.time)}</small>` : ''}</div>` : ''}<div>${chips(en.ids, n)}</div></div>`).join('')
                 : '<span class="tj-jjv-none">-</span>';
             rows += `<tr class="${cls}"><td class="tj-jjv-tgl">${n}</td>` +
                 `<td class="tj-jjv-hari"><span class="tj-f">${this.HARI[dow]}</span><span class="tj-s">${HARI_PENDEK[dow]}</span>${n === todayNum ? '<small>Hari ini</small>' : ''}</td>` +
@@ -385,7 +402,7 @@ const tukarJadwal = {
         if (!rows) rows = '<tr><td colspan="3" class="tj-jjv-empty">Anda tidak terjadwal jaga di bulan ini.</td></tr>';
 
         return bar + note +
-            `<div class="tj-jjv-sum"><i class="fas fa-user-check"></i> Anda terjadwal jaga <b>${mineDays} hari</b> di ${this.BULAN[d.month - 1]} ${d.year}. Nama Anda ditandai hijau.</div>` +
+            `<div class="tj-jjv-sum"><i class="fas fa-user-check"></i> Anda terjadwal jaga <b>${mineDays} hari</b> di ${this.BULAN[d.month - 1]} ${d.year}. Nama Anda ditandai hijau.${mineLeaveDays ? ` <b>${mineLeaveDays} hari</b> di antaranya Anda cuti/izin.` : ''} Petugas yang cuti/izin diberi penanda kuning.</div>` +
             `<div class="tj-jjv-wrap"><table class="tj-jjv"><thead><tr><th>Tgl</th><th>Hari</th><th>Petugas jaga</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     },
 
