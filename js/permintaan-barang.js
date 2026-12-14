@@ -653,8 +653,11 @@ const permintaanBarang = {
             if (ov) {
                 // Detail terbuka: segarkan hanya bila statusnya berubah & tidak sedang mengisi paraf/catatan.
                 if (!this.detail || this._sig) return;
-                const res = await api.getDetailPermintaanBarang(this.detail.id);
+                const did = this.detail.id;
+                const res = await api.getDetailPermintaanBarang(did);
                 if (!res || !res.success || !document.getElementById('pb-overlay')) return;
+                // Modal sudah ganti ke permintaan lain selama menunggu jawaban -> abaikan jawaban lama.
+                if (!this.detail || String(this.detail.id) !== String(did) || String(res.data.id) !== String(did)) return;
                 const sig = JSON.stringify([res.data.status, res.data.steps, res.data.items]) + Object.keys(res.ttd || {}).join();
                 const lama = JSON.stringify([this.detail.status, this.detail.steps, this.detail.items]) + Object.keys(this.detailTtd || {}).join();
                 if (sig !== lama && !this._sig) {
@@ -677,6 +680,11 @@ const permintaanBarang = {
 
     async openDetail(id) {
         this._closeDetail();
+        // [BUGFIX 14 Des 2026] Tiap pembukaan detail punya token sendiri; jawaban permintaan LAMA
+        // (mis. 33 yang telat datang / segar-otomatis) tidak boleh menimpa modal permintaan BARU (34).
+        const tok = this._detailTok = (this._detailTok || 0) + 1;
+        this.detail = null;
+        this.detailTtd = {};
         const ov = document.createElement('div');
         ov.id = 'pb-overlay';
         ov.className = 'pb-overlay';
@@ -685,17 +693,21 @@ const permintaanBarang = {
         document.body.appendChild(ov);
         try {
             const res = await api.getDetailPermintaanBarang(id);
+            if (tok !== this._detailTok || !document.getElementById('pb-overlay')) return;
             if (!res || !res.success) throw new Error((res && res.error) || 'Gagal memuat detail');
+            if (String(res.data && res.data.id) !== String(id)) throw new Error('Data yang diterima tidak sesuai dengan permintaan yang dibuka. Silakan coba lagi.');
             this.detail = res.data;
             this.detailTtd = res.ttd || {};
             this._renderDetail();
         } catch (e) {
+            if (tok !== this._detailTok) return;
             toast.error(e.message || 'Gagal memuat detail');
             this._closeDetail();
         }
     },
 
     _closeDetail() {
+        this._detailTok = (this._detailTok || 0) + 1;
         this._rwDetailSel = '';
         const ov = document.getElementById('pb-overlay');
         if (ov) ov.remove();
