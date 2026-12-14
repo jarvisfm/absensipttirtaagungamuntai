@@ -411,7 +411,7 @@ const sanggahanAbsensi = {
 
             const sessions = (result.data && result.data.sessions) || [];
             this._sessionsForDate = sessions;
-            const disputable = sessions.filter(s => s.disputable);
+            const disputable = sessions.filter(s => s.sanggahable !== undefined ? s.sanggahable : s.disputable);
 
             if (!disputable.length) {
                 list.innerHTML = '<span style="font-size:0.8rem;color:var(--text-muted);">Tidak ada sesi yang bisa disanggah untuk tanggal ini - semua sesi sudah tercatat normal, atau tidak ada jadwal kerja di tanggal tsb.</span>';
