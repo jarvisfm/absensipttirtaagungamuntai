@@ -170,6 +170,9 @@ const notifications = {
             } else {
                 await this._loadKaryawanNotifications(user);
             }
+            // Permintaan Barang: perlu persetujuan (approver) + hasil persetujuan/penolakan (pemohon).
+            // Admin murni hanya merekap, jadi tidak dapat notifikasi ini.
+            if (!(auth.isAdmin && auth.isAdmin())) await this._loadPermintaanBarangNotifications();
         } catch (e) {
             console.error('Gagal memuat notifikasi:', e);
         }
@@ -427,6 +430,96 @@ const notifications = {
         }
 
         this._sortByTime();
+    },
+
+    // ---- Permintaan Barang ----
+    // Isi notifikasi diturunkan dari getPermintaanBarangList() (backend sudah menentukan
+    // mana yang menunggu giliran user ini dan mana permintaan miliknya). Kejadian
+    // (disetujui/ditolak) hanya ditampilkan 14 hari terakhir supaya bel tidak penuh riwayat lama.
+    _PB_HARI: 14,
+
+    async _loadPermintaanBarangNotifications(data) {
+        try {
+            if (!data) {
+                const res = await api.getPermintaanBarangList();
+                if (!res || !res.success) return;
+                data = res.data;
+            }
+            this.items = this.items.filter(i => i._src !== 'pb');
+            this._tambahItemPermintaanBarang(data || {});
+            this._sortByTime();
+        } catch (e) {
+            console.error('Gagal memuat notifikasi Permintaan Barang:', e);
+        }
+    },
+
+    _tambahItemPermintaanBarang(data) {
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const pendek = (v, n) => { v = String(v || '').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+        // Tanggal backend berformat dd/MM/yyyy -> ISO (tengah hari, supaya aman dari geseran zona waktu).
+        const iso = (t) => {
+            const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12).toISOString() : '';
+        };
+        const baru = (isoStr) => {
+            if (!isoStr) return false;
+            return (Date.now() - new Date(isoStr).getTime()) <= this._PB_HARI * 86400000;
+        };
+        const add = (o) => this.items.push(Object.assign({ link: 'permintaan-barang', _src: 'pb' }, o));
+
+        // (1) Approver: permintaan yang menunggu giliran saya.
+        (data.menunggu || []).forEach(r => {
+            const perluBeli = r.status !== 'Menunggu'; // sudah disetujui, tinggal dibelikan (Manajer Umum & Kepegawaian)
+            add({
+                icon: perluBeli ? 'fa-cart-shopping' : 'fa-box-open',
+                color: '#F59E0B',
+                title: perluBeli ? 'Permintaan Barang perlu dibelikan' : 'Permintaan Barang menunggu persetujuan Anda',
+                desc: esc(`${r.nomor || ''} — ${r.pemohonNama || ''}`),
+                time: iso(r.tanggal)
+            });
+        });
+
+        // (2) Pemohon: perkembangan permintaan milik saya.
+        (data.saya || []).forEach(r => {
+            (r.steps || []).forEach(st => {
+                const waktu = iso(st.tanggal);
+                if (!baru(waktu)) return;
+                const siapa = [st.jabatan, st.nama ? `(${st.nama})` : ''].filter(Boolean).join(' ');
+                if (st.status === 'Ditolak' && r.status === 'Ditolak') {
+                    add({
+                        icon: 'fa-times-circle', color: '#EF4444',
+                        title: esc(`Permintaan Barang ditolak oleh ${siapa}`),
+                        desc: esc(`${r.nomor || ''}${r.catatan ? ' — ' + pendek(r.catatan, 80) : ''}`),
+                        time: waktu
+                    });
+                } else if (st.status === 'Disetujui') {
+                    if (st.tipe === 'pengadaan') {
+                        add({
+                            icon: 'fa-check-circle', color: '#10B981',
+                            title: 'Permintaan Barang disetujui sepenuhnya',
+                            desc: esc(`${r.nomor || ''}${st.nama ? ' — oleh ' + st.nama : ''}`),
+                            time: waktu
+                        });
+                    } else {
+                        add({
+                            icon: 'fa-check-circle', color: '#10B981',
+                            title: esc(`Permintaan Barang disetujui oleh ${siapa}`),
+                            desc: esc(r.nomor || ''),
+                            time: waktu
+                        });
+                    }
+                }
+            });
+        });
+    },
+
+    // Dipanggil dari halaman Permintaan Barang tiap daftarnya dimuat ulang (setelah setuju/tolak/ajukan),
+    // memakai data yang sama supaya bel ikut segar tanpa permintaan tambahan ke server.
+    async refreshPermintaanBarang(data) {
+        if (!window.auth || (auth.isAdmin && auth.isAdmin()) || !data) return;
+        await this._loadPermintaanBarangNotifications(data);
+        this._applyState();
+        this._render();
     },
 
     // ---- Status baca/hapus notifikasi (disimpan per-user di browser) ----
