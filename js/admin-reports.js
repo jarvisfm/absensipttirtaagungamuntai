@@ -400,12 +400,19 @@ const adminReports = {
         // dengan "(Luar Radius + Catatan)".
         const oorReports = pick(oorResult, 'laporan luar radius');
         this.outOfRadiusMap = {};
+        // [PERBAIKAN] Simpan SEMUA laporan per userId|date|type (bukan cuma satu) -
+        // 1 tanggal bisa punya 2 baris shift (mis. Pagi & Malam) dengan jenis sesi
+        // yang sama. Pencocokan ke baris yang benar dilakukan di _resolveOorReport().
+        this.outOfRadiusList = {};
+        this.outOfRadiusById = {};
         oorReports.forEach(r => {
             // Laporan yang DITOLAK: sesinya sudah dikosongkan, jangan ikut
             // menandai jam (mis. absen ulang) dengan badge Luar Radius.
             if (r.status === 'rejected') return;
             const key = `${r.userId}|${r.date}|${r.type}`;
             this.outOfRadiusMap[key] = r;
+            (this.outOfRadiusList[key] = this.outOfRadiusList[key] || []).push(r);
+            this.outOfRadiusById[String(r.id)] = r;
         });
 
         // Lookup laporan luar-wilayah per userId+date+type - sama polanya
@@ -1418,9 +1425,9 @@ const adminReports = {
                     // di HP/touchscreen hover tidak berfungsi, jadi sekarang
                     // badge-nya bisa DIKLIK/DITAP untuk menampilkan catatannya.
                     const oorBadge = (type) => {
-                        const r = (this.outOfRadiusMap || {})[`${emp.id}|${row.date}|${type}`];
+                        const r = this._resolveOorReport(emp.id, row, type);
                         if (!r) return '';
-                        return `<br><span onclick="adminReports.showOutOfRadiusNote('${emp.id}', '${row.date}', '${type}')" style="display:inline-block;margin-top:2px;background:#FEF3C7;color:#D97706;font-size:0.65rem;font-weight:600;padding:1px 6px;border-radius:10px;cursor:pointer;"><i class="fas fa-map-marker-alt"></i> Luar Radius${r.status === 'approved' ? ' ✓' : ''} <i class="fas fa-circle-info" style="font-size:0.6rem;"></i></span>`;
+                        return `<br><span onclick="adminReports.showOutOfRadiusNote('${emp.id}', '${row.date}', '${type}', '${r.id}')" style="display:inline-block;margin-top:2px;background:#FEF3C7;color:#D97706;font-size:0.65rem;font-weight:600;padding:1px 6px;border-radius:10px;cursor:pointer;"><i class="fas fa-map-marker-alt"></i> Luar Radius${r.status === 'approved' ? ' ✓' : ''} <i class="fas fa-circle-info" style="font-size:0.6rem;"></i></span>`;
                     };
 
                     // Tandai jam yang tercatat di luar Unit Wilayah yang
@@ -1736,9 +1743,9 @@ const adminReports = {
                     // - sama seperti versi tabel desktop, cuma sebelumnya lupa
                     // ditambahkan di kartu mobile ini.
                     const oorBadgeM = (type) => {
-                        const r = (this.outOfRadiusMap || {})[`${emp.id}|${row.date}|${type}`];
+                        const r = this._resolveOorReport(emp.id, row, type);
                         if (!r) return '';
-                        return `<br><span onclick="adminReports.showOutOfRadiusNote('${emp.id}', '${row.date}', '${type}')" style="display:inline-block;margin-top:2px;background:#FEF3C7;color:#D97706;font-size:0.65rem;font-weight:600;padding:1px 6px;border-radius:10px;cursor:pointer;"><i class="fas fa-map-marker-alt"></i> Luar Radius${r.status === 'approved' ? ' ✓' : ''} <i class="fas fa-circle-info" style="font-size:0.6rem;"></i></span>`;
+                        return `<br><span onclick="adminReports.showOutOfRadiusNote('${emp.id}', '${row.date}', '${type}', '${r.id}')" style="display:inline-block;margin-top:2px;background:#FEF3C7;color:#D97706;font-size:0.65rem;font-weight:600;padding:1px 6px;border-radius:10px;cursor:pointer;"><i class="fas fa-map-marker-alt"></i> Luar Radius${r.status === 'approved' ? ' ✓' : ''} <i class="fas fa-circle-info" style="font-size:0.6rem;"></i></span>`;
                     };
 
                     // Tandai jam yang tercatat di luar Unit Wilayah - sama
@@ -1902,8 +1909,59 @@ const adminReports = {
         toast.warning(`Absen ini ditandai untuk ditinjau karena kecocokan wajah kurang meyakinkan. Skor jarak kecocokan: ${score} (semakin kecil = semakin mirip, ambang batas 0.55). Cek foto verifikasinya untuk memastikan.`);
     },
 
-    showOutOfRadiusNote(userId, date, type) {
-        const r = (this.outOfRadiusMap || {})[`${userId}|${date}|${type}`];
+    // [PERBAIKAN] Cari laporan luar radius yang BENAR-BENAR milik jam di baris ini.
+    // Sebelumnya badge dicocokkan hanya lewat userId|tanggal|jenis sesi, sehingga
+    // laporan shift Pagi ikut menempel di baris shift Malam (tanggal & jenis sesi
+    // sama) walau jam sesi di baris Malam kosong ("–") atau bukan jam itu.
+    // Sekarang: (1) sesi harus punya jam, (2) jam laporan harus cocok dengan jam
+    // sesi (toleransi 15 menit), (3) sesi lewat tengah malam (shift Malam) dicari
+    // juga di tanggal kalender berikutnya.
+    _resolveOorReport(userId, row, type) {
+        const list = this.outOfRadiusList || {};
+        const toMin = (v) => {
+            const m = String(v == null ? '' : v).trim().match(/^(\d{1,2})[:.](\d{2})/);
+            return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+        };
+        const sesiMin = toMin(row[type]);
+        if (sesiMin === null) return null; // sesi kosong / label (bukan jam) -> tanpa badge
+
+        // Hitung selisih hari sesi ini terhadap tanggal baris (waktu "mundur" = lewat tengah malam).
+        let offset = 0, prev = null;
+        for (const f of ['clockIn', 'breakStart', 'breakEnd', 'clockOut']) {
+            const m = toMin(row[f]);
+            if (m !== null) {
+                if (prev !== null && m < prev) offset++;
+                prev = m;
+            }
+            if (f === type) break;
+        }
+        const dates = [row.date];
+        if (offset > 0) {
+            const d = new Date(row.date + 'T12:00:00');
+            d.setDate(d.getDate() + offset);
+            const pad = (n) => String(n).padStart(2, '0');
+            dates.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+        }
+
+        let best = null, bestDiff = Infinity;
+        dates.forEach(dt => {
+            (list[`${userId}|${dt}|${type}`] || []).forEach(r => {
+                const rm = toMin(r.time);
+                if (rm === null) { // laporan tanpa jam terbaca: perilaku lama (cocok per tanggal baris)
+                    if (dt === row.date && bestDiff === Infinity) { best = r; bestDiff = 999; }
+                    return;
+                }
+                let diff = Math.abs(rm - sesiMin);
+                diff = Math.min(diff, 1440 - diff);
+                if (diff <= 15 && diff < bestDiff) { best = r; bestDiff = diff; }
+            });
+        });
+        return best;
+    },
+
+    showOutOfRadiusNote(userId, date, type, reportId) {
+        const r = (reportId && (this.outOfRadiusById || {})[String(reportId)])
+            || (this.outOfRadiusMap || {})[`${userId}|${date}|${type}`];
         if (!r) return;
         const statusText = r.status === 'approved' ? `Sudah ditinjau oleh ${r.approvedBy}` : 'Menunggu ditinjau';
 
