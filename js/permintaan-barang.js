@@ -14,6 +14,8 @@ const permintaanBarang = {
     tab: 'ringkasan',
     filterSemua: 'Semua',
     filterBulan: '',     // 'yyyy-mm' untuk tab Rekap Permintaan (kosong = bulan ini)
+    filterRiwayatKeputusan: 'Semua', // tab Riwayat Persetujuan: keputusan Anda (Semua / Disetujui / Ditolak)
+    filterRiwayatStatus: 'Semua',    // tab Riwayat Persetujuan: status permintaan saat ini
     loading: false,
     error: '',
     detail: null,       // permintaan yang sedang dibuka
@@ -124,7 +126,7 @@ const permintaanBarang = {
         else if (this.tab === 'saya') body = this._renderList(this.list.saya, 'Anda belum pernah membuat permintaan barang.', false, true);
         else if (this.tab === 'rekapbulan') body = this._renderRekapBulan();
         else if (this.tab === 'menunggu') body = this._renderList(this.list.menunggu, 'Tidak ada permintaan yang menunggu persetujuan Anda.', true);
-        else if (this.tab === 'riwayat') body = this._renderList(this.list.riwayat, 'Belum ada riwayat persetujuan.');
+        else if (this.tab === 'riwayat') body = this._renderRiwayat();
         else if (this.tab === 'semua') body = this._renderSemua();
 
         const warn = (!me.hasEmployee && !me.rekap)
@@ -174,7 +176,7 @@ const permintaanBarang = {
             ${terbaru.length ? this._rows(terbaru) : '<div class="pb-empty"><i class="fas fa-inbox"></i><p>Belum ada permintaan.</p></div>'}</div>`;
     },
 
-    _rows(arr, own) {
+    _rows(arr, own, extra) {
         return arr.map(r => {
             const n = r.items.length;
             const ringkas = r.items.slice(0, 2).map(i => this._e(i.nama)).join(', ') + (n > 2 ? ` +${n - 2} lainnya` : '');
@@ -193,11 +195,43 @@ const permintaanBarang = {
                     <small>${ringkas || '-'}</small>
                     ${giliran}
                     ${deleg}
+                    ${extra ? extra(r) : ''}
                     ${tombol}
                 </div>
                 ${this._statusChip(r.status)}
             </div>`;
         }).join('');
+    },
+
+    /** Tab Riwayat Persetujuan: filter berdasarkan keputusan Anda (setujui/tolak) dan status permintaan. */
+    _renderRiwayat() {
+        const kosong = 'Belum ada riwayat persetujuan.';
+        const all = this.list.riwayat || [];
+        if (!all.length) return `<div class="pb-card"><div class="pb-empty"><i class="fas fa-inbox"></i><p>${kosong}</p></div></div>`;
+        const me = this.ctx.me;
+        const mine = r => (r.steps || []).filter(x => String(x.userId) === String(me.id) && x.status !== 'Menunggu')[0] || null;
+        const fk = this.filterRiwayatKeputusan, fs = this.filterRiwayatStatus;
+        const arr = all.filter(r => {
+            const st = mine(r);
+            return (fk === 'Semua' || (st && st.status === fk)) && (fs === 'Semua' || r.status === fs);
+        });
+        const optK = [['Semua', 'Semua'], ['Disetujui', 'Yang saya setujui'], ['Ditolak', 'Yang saya tolak']]
+            .map(o => `<option value="${o[0]}" ${o[0] === fk ? 'selected' : ''}>${o[1]}</option>`).join('');
+        const optS = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak']
+            .map(o => `<option ${o === fs ? 'selected' : ''}>${o}</option>`).join('');
+        const extra = r => {
+            const st = mine(r);
+            if (!st) return '';
+            const ok = st.status === 'Disetujui';
+            return `<small style="display:block;margin-top:2px;font-weight:600;color:${ok ? '#059669' : '#dc2626'};"><i class="fas ${ok ? 'fa-circle-check' : 'fa-circle-xmark'}"></i> ${ok ? 'Anda menyetujui' : 'Anda menolak'}${st.tanggal ? ' &middot; ' + this._e(st.tanggal) : ''}</small>`;
+        };
+        return `<div class="pb-card">
+            <div class="pb-toolbar"><label>Keputusan</label>
+            <select onchange="permintaanBarang.filterRiwayatKeputusan=this.value;permintaanBarang.render()">${optK}</select>
+            <label>Status</label>
+            <select onchange="permintaanBarang.filterRiwayatStatus=this.value;permintaanBarang.render()">${optS}</select>
+            <span class="pb-note">${arr.length} permintaan</span></div>
+            ${arr.length ? this._rows(arr, false, extra) : '<div class="pb-empty"><i class="fas fa-inbox"></i><p>Tidak ada permintaan yang sesuai filter.</p></div>'}</div>`;
     },
 
     _renderList(arr, kosong, aksi, own) {
