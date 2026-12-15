@@ -254,7 +254,7 @@ const permintaanBarang = {
         const chain = this.ctx.preview.map((s, i) =>
             `<li><span>${i + 1}</span><div><b>${this._e(s.jabatan)}</b>${s.nama ? `<small>${this._e(s.nama)}</small>` : ''}</div></li>`).join('');
         const ed = this.editing;
-        const edInfo = ed ? `<div class="pb-alert pb-alert-warn"><i class="fas fa-pen"></i> <span>Memperbaiki permintaan <b>${this._e(ed.nomor)}</b> yang ditolak. Nomor tetap sama dan alur persetujuan dimulai dari awal.${ed.catatan ? '<br>Alasan penolakan: ' + this._e(ed.catatan) : ''}</span></div>` : '';
+        const edInfo = ed ? `<div class="pb-alert pb-alert-warn"><i class="fas fa-pen"></i> <span>Memperbaiki permintaan <b>${this._e(ed.nomor)}</b> yang ditolak. Nomor tetap sama dan persetujuan langsung dilanjutkan ke approver yang menolak (tahap sebelumnya yang sudah menyetujui tidak diulang).${ed.catatan ? '<br>Alasan penolakan: ' + this._e(ed.catatan) : ''}</span></div>` : '';
         return `<div class="pb-card">
             <h3 class="pb-h3">${ed ? 'Perbaiki Permintaan Barang' : 'Form Permintaan Barang'}</h3>
             ${edInfo}
