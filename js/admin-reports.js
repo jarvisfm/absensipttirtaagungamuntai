@@ -411,7 +411,12 @@ const adminReports = {
             if (r.status === 'rejected') return;
             const key = `${r.userId}|${r.date}|${r.type}`;
             this.outOfRadiusMap[key] = r;
-            (this.outOfRadiusList[key] = this.outOfRadiusList[key] || []).push(r);
+            // Tanggal & jam laporan dihitung ulang dari createdAt (UTC) ke WITA, sama
+            // dengan zona waktu absensi. Kolom date/time laporan ditulis server pakai
+            // zona waktu script (WIB), jadi jamnya 1 jam lebih awal dari jam absensi.
+            const w = this._oorWita(r);
+            const wkey = `${r.userId}|${w.date}|${r.type}`;
+            (this.outOfRadiusList[wkey] = this.outOfRadiusList[wkey] || []).push(Object.assign({}, r, { _wMin: w.min }));
             this.outOfRadiusById[String(r.id)] = r;
         });
 
@@ -1913,9 +1918,27 @@ const adminReports = {
     // Sebelumnya badge dicocokkan hanya lewat userId|tanggal|jenis sesi, sehingga
     // laporan shift Pagi ikut menempel di baris shift Malam (tanggal & jenis sesi
     // sama) walau jam sesi di baris Malam kosong ("–") atau bukan jam itu.
-    // Sekarang: (1) sesi harus punya jam, (2) jam laporan harus cocok dengan jam
-    // sesi (toleransi 15 menit), (3) sesi lewat tengah malam (shift Malam) dicari
-    // juga di tanggal kalender berikutnya.
+    // Sekarang: (1) sesi harus punya jam, (2) jam laporan (dalam WITA, dari createdAt)
+    // harus cocok dengan jam sesi (toleransi 15 menit), (3) sesi lewat tengah malam
+    // (shift Malam) dicari juga di tanggal kalender berikutnya.
+    // Tanggal (yyyy-mm-dd) & menit-dalam-hari laporan dalam WITA (Asia/Makassar),
+    // dari createdAt (ISO UTC). Fallback ke kolom date/time bila createdAt tidak terbaca.
+    _oorWita(r) {
+        const t = r && r.createdAt ? new Date(r.createdAt) : null;
+        if (t && !isNaN(t.getTime())) {
+            try {
+                const p = {};
+                new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', hour12: false
+                }).formatToParts(t).forEach(x => { p[x.type] = x.value; });
+                return { date: `${p.year}-${p.month}-${p.day}`, min: (parseInt(p.hour, 10) % 24) * 60 + parseInt(p.minute, 10) };
+            } catch (e) { /* jatuh ke fallback */ }
+        }
+        const m = String(r && r.time || '').trim().match(/^(\d{1,2})[:.](\d{2})/);
+        return { date: String(r && r.date || ''), min: m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null };
+    },
+
     _resolveOorReport(userId, row, type) {
         const list = this.outOfRadiusList || {};
         const toMin = (v) => {
@@ -1946,8 +1969,8 @@ const adminReports = {
         let best = null, bestDiff = Infinity;
         dates.forEach(dt => {
             (list[`${userId}|${dt}|${type}`] || []).forEach(r => {
-                const rm = toMin(r.time);
-                if (rm === null) { // laporan tanpa jam terbaca: perilaku lama (cocok per tanggal baris)
+                const rm = r._wMin;
+                if (rm === null || rm === undefined) { // laporan tanpa jam terbaca: perilaku lama (cocok per tanggal baris)
                     if (dt === row.date && bestDiff === Infinity) { best = r; bestDiff = 999; }
                     return;
                 }
