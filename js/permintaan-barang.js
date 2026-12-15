@@ -325,10 +325,10 @@ const permintaanBarang = {
                 <div><label>Satuan *</label><input type="text" class="pb-i-satuan" placeholder="Pcs, Unit, Meter..."></div>
                 <div><label>Spesifikasi / Merek</label><input type="text" class="pb-i-spek"></div>
                 <div><label>Keterangan</label><input type="text" class="pb-i-ket"></div>
-                <div class="pb-span2 pb-foto-box"><label>Foto Barang (opsional)</label>
+                <div class="pb-span2 pb-foto-box"><label>Foto Barang (opsional, maks ${this.MAKS_FOTO} foto)</label>
                     <div class="pb-foto-row">
-                        <label class="pb-btn pb-btn-sm pb-foto-pick"><i class="fas fa-camera"></i> Pilih Foto
-                            <input type="file" accept="image/*" class="pb-i-fotofile" style="display:none" onchange="permintaanBarang.pilihFoto(${id}, this)"></label>
+                        <label class="pb-btn pb-btn-sm pb-foto-pick" id="pb-foto-pick-${id}"><i class="fas fa-camera"></i> Tambah Foto
+                            <input type="file" accept="image/*" multiple class="pb-i-fotofile" style="display:none" onchange="permintaanBarang.pilihFoto(${id}, this)"></label>
                         <span class="pb-foto-prev" id="pb-foto-prev-${id}"></span>
                     </div></div>
             </div>
@@ -340,7 +340,8 @@ const permintaanBarang = {
             div.querySelector('.pb-i-satuan').value = pre.satuan || '';
             div.querySelector('.pb-i-spek').value = pre.spesifikasi || '';
             div.querySelector('.pb-i-ket').value = pre.keterangan || '';
-            if (pre.fotoId) { div._fotoId = pre.fotoId; this._renderFotoPrev(id); }
+            const fotoLama = pre.fotoIds && pre.fotoIds.length ? pre.fotoIds : (pre.fotoId ? [pre.fotoId] : []);
+            if (fotoLama.length) { div._fotos = fotoLama.map(x => ({ id: x })); this._renderFotoPrev(id); }
         }
         this._renumber();
     },
@@ -350,29 +351,31 @@ const permintaanBarang = {
         return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fotoId) + '&sz=w' + (lebar || 1600);
     },
 
+    MAKS_FOTO: 5,
+    _fotoSrc(f, lebar) { return f.data || this._fotoUrl(f.id, lebar); },
+
     _renderFotoPrev(id) {
         const el = document.getElementById('pb-item-' + id);
         const box = document.getElementById('pb-foto-prev-' + id);
         if (!el || !box) return;
-        const src = el._fotoData || (el._fotoId ? this._fotoUrl(el._fotoId, 200) : '');
-        box.innerHTML = src
-            ? `<img src="${src}" alt="Foto barang" class="pb-foto-thumb" onclick="permintaanBarang.lihatFoto(${id})">
-               <button type="button" class="pb-icon-btn" title="Hapus foto" onclick="permintaanBarang.hapusFoto(${id})"><i class="fas fa-xmark"></i></button>`
-            : '';
+        const fotos = el._fotos || [];
+        box.innerHTML = fotos.map((f, k) => `<span class="pb-foto-item"><img src="${this._fotoSrc(f, 200)}" alt="Foto barang ${k + 1}" class="pb-foto-thumb" onclick="permintaanBarang.lihatFoto(${id}, ${k})">
+               <button type="button" class="pb-icon-btn" title="Hapus foto" onclick="permintaanBarang.hapusFoto(${id}, ${k})"><i class="fas fa-xmark"></i></button></span>`).join('');
+        const pick = document.getElementById('pb-foto-pick-' + id);
+        if (pick) pick.style.display = fotos.length >= this.MAKS_FOTO ? 'none' : '';
     },
 
-    hapusFoto(id) {
+    hapusFoto(id, k) {
         const el = document.getElementById('pb-item-' + id);
-        if (!el) return;
-        el._fotoData = ''; el._fotoId = '';
-        const inp = el.querySelector('.pb-i-fotofile'); if (inp) inp.value = '';
+        if (!el || !el._fotos) return;
+        el._fotos.splice(k, 1);
         this._renderFotoPrev(id);
     },
 
-    lihatFoto(id) {
+    lihatFoto(id, k) {
         const el = document.getElementById('pb-item-' + id);
-        if (!el) return;
-        this._bukaFoto(el._fotoData || this._fotoUrl(el._fotoId, 1600));
+        const f = el && el._fotos && el._fotos[k || 0];
+        if (f) this._bukaFoto(this._fotoSrc(f, 1600));
     },
 
     _bukaFoto(src) {
@@ -387,9 +390,11 @@ const permintaanBarang = {
         document.body.appendChild(ov);
     },
 
-    lihatFotoDetail(i) {
-        const it = this.detail && this.detail.items && this.detail.items[i];
-        if (it && it.fotoId) this._bukaFoto(this._fotoUrl(it.fotoId, 1600));
+    _fotoIds(it) { return (it && it.fotoIds && it.fotoIds.length) ? it.fotoIds : (it && it.fotoId ? [it.fotoId] : []); },
+
+    lihatFotoDetail(i, k) {
+        const ids = this._fotoIds(this.detail && this.detail.items && this.detail.items[i]);
+        if (ids[k || 0]) this._bukaFoto(this._fotoUrl(ids[k || 0], 1600));
     },
 
     _tutupFoto() {
@@ -434,20 +439,20 @@ const permintaanBarang = {
     },
 
     async pilihFoto(id, input) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        if (!/^image\//.test(file.type)) { toast.error('File harus berupa gambar.'); input.value = ''; return; }
         const el = document.getElementById('pb-item-' + id);
-        if (!el) return;
-        const box = document.getElementById('pb-foto-prev-' + id);
-        if (box) box.innerHTML = '<small><i class="fas fa-spinner fa-spin"></i> Memproses foto...</small>';
-        try {
-            el._fotoData = await this._kompresFoto(file);
-            el._fotoId = '';
-        } catch (e) {
-            toast.error(e.message || 'Gagal memproses foto');
-        }
+        const files = Array.from(input.files || []);
         input.value = '';
+        if (!el || !files.length) return;
+        el._fotos = el._fotos || [];
+        const sisa = this.MAKS_FOTO - el._fotos.length;
+        if (files.length > sisa) toast.error(`Maksimal ${this.MAKS_FOTO} foto per barang. ${sisa > 0 ? 'Hanya ' + sisa + ' foto pertama yang dipakai.' : ''}`);
+        const box = document.getElementById('pb-foto-prev-' + id);
+        if (box) box.insertAdjacentHTML('beforeend', '<small><i class="fas fa-spinner fa-spin"></i> Memproses foto...</small>');
+        for (const file of files.slice(0, Math.max(0, sisa))) {
+            if (!/^image\//.test(file.type)) { toast.error('File harus berupa gambar: ' + file.name); continue; }
+            try { el._fotos.push({ data: await this._kompresFoto(file) }); }
+            catch (e) { toast.error((e.message || 'Gagal memproses foto') + ': ' + file.name); }
+        }
         this._renderFotoPrev(id);
     },
 
@@ -598,8 +603,7 @@ const permintaanBarang = {
             if (nama || el.querySelector('.pb-i-jumlah').value || satuan) ada++;
             if (nama && satuan && jumlah > 0) {
                 const it = { nama, jumlah, satuan, spesifikasi: el.querySelector('.pb-i-spek').value.trim(), keterangan: el.querySelector('.pb-i-ket').value.trim() };
-                if (el._fotoData) it.fotoData = el._fotoData;
-                else if (el._fotoId) it.fotoId = el._fotoId;
+                if (el._fotos && el._fotos.length) it.fotos = el._fotos.map(f => f.data ? { data: f.data } : { id: f.id });
                 items.push(it);
             }
         });
@@ -741,7 +745,7 @@ const permintaanBarang = {
         const ov = document.getElementById('pb-overlay');
         if (!ov) return;
         const p = this.detail;
-        const items = p.items.map((it, i) => `<tr><td>${i + 1}</td><td>${this._e(it.nama)}${it.spesifikasi ? `<small>${this._e(it.spesifikasi)}</small>` : ''}${it.fotoId ? `<small><a href="#" class="pb-foto-link" onclick="permintaanBarang.lihatFotoDetail(${i});return false;"><i class="fas fa-image"></i> foto</a></small>` : ''}</td>
+        const items = p.items.map((it, i) => `<tr><td>${i + 1}</td><td>${this._e(it.nama)}${it.spesifikasi ? `<small>${this._e(it.spesifikasi)}</small>` : ''}${this._fotoIds(it).length ? `<small>${this._fotoIds(it).map((x, k, arr) => `<a href="#" class="pb-foto-link" onclick="permintaanBarang.lihatFotoDetail(${i}, ${k});return false;"><i class="fas fa-image"></i> foto${arr.length > 1 ? ' ' + (k + 1) : ''}</a>`).join(' &nbsp; ')}</small>` : ''}</td>
             <td class="c">${this._e(it.jumlah)}</td><td class="c">${this._e(it.satuan)}</td><td>${this._e(it.keterangan || '')}</td></tr>`).join('');
         const catatan = p.status === 'Ditolak' && p.catatan
             ? `<div class="pb-alert pb-alert-err"><i class="fas fa-circle-xmark"></i> Alasan penolakan: ${this._e(p.catatan)}</div>` : '';
