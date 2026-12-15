@@ -830,9 +830,9 @@ const telaahStaf = {
             <div class="tl-sub"><i class="fas fa-circle-info"></i> Tampil di bagian atas lembar lampiran (huruf kapital, rata tengah).</div>
             <label class="tl-lbl">Foto Lampiran <span class="tl-note">(${lp.foto.length}/${this.LAMPIRAN_MAX})</span></label>
             <div class="tl-drop" onclick="document.getElementById('tl-lp-file').click()">
-                <i class="fas fa-cloud-arrow-up"></i>Klik untuk memilih foto (bisa banyak sekaligus)
-                <div class="tl-sub">Foto dikompres otomatis. Maksimal ${this.LAMPIRAN_MAX} foto.</div></div>
-            <input type="file" id="tl-lp-file" accept="image/*" multiple style="display:none" onchange="telaahStaf.lpTambah(this)">
+                <i class="fas fa-cloud-arrow-up"></i>Klik untuk memilih foto atau PDF (bisa banyak sekaligus)
+                <div class="tl-sub">Foto dikompres otomatis. PDF diubah menjadi gambar per halaman. Maksimal ${this.LAMPIRAN_MAX} foto/halaman.</div></div>
+            <input type="file" id="tl-lp-file" accept="image/*,application/pdf,.pdf" multiple style="display:none" onchange="telaahStaf.lpTambah(this)">
             <div class="tl-grid">${grid}</div>`;
 
         // pertahankan isi judul yang sedang diketik saat render ulang
@@ -886,21 +886,93 @@ const telaahStaf = {
         });
     },
 
+    // ── PDF -> gambar (pdf.js, dimuat sekali saat pertama kali dibutuhkan) ──
+    PDFJS_SRC: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    PDFJS_WORKER: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+    _pdfjsPromise: null,
+
+    _muatPdfJs() {
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = this.PDFJS_WORKER;
+            return Promise.resolve(window.pdfjsLib);
+        }
+        if (!this._pdfjsPromise) {
+            this._pdfjsPromise = new Promise((resolve, reject) => {
+                const sc = document.createElement('script');
+                sc.src = this.PDFJS_SRC;
+                sc.onload = () => {
+                    if (!window.pdfjsLib) { this._pdfjsPromise = null; reject(new Error('Pustaka PDF gagal dimuat.')); return; }
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = this.PDFJS_WORKER;
+                    resolve(window.pdfjsLib);
+                };
+                sc.onerror = () => { this._pdfjsPromise = null; reject(new Error('Pustaka PDF gagal dimuat. Periksa koneksi internet lalu coba lagi.')); };
+                document.head.appendChild(sc);
+            });
+        }
+        return this._pdfjsPromise;
+    },
+
+    _isPdf(f) {
+        return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+    },
+
+    /** Ubah halaman-halaman PDF jadi gambar JPEG (data URL), maksimal `maks` halaman pertama. */
+    async _pdfKeGambar(file, maks) {
+        const pdfjs = await this._muatPdfJs();
+        const buf = await file.arrayBuffer();
+        let doc;
+        try {
+            doc = await pdfjs.getDocument({ data: buf }).promise;
+        } catch (e) {
+            throw new Error(e && e.name === 'PasswordException' ? 'PDF dikunci dengan kata sandi.' : 'PDF tidak dapat dibaca.');
+        }
+        const total = doc.numPages;
+        const hasil = [];
+        try {
+            for (let n = 1; n <= Math.min(total, maks); n++) {
+                const page = await doc.getPage(n);
+                const v1 = page.getViewport({ scale: 1 });
+                const scale = 1600 / Math.max(v1.width, v1.height);
+                const vp = page.getViewport({ scale: scale });
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(vp.width)); c.height = Math.max(1, Math.round(vp.height));
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+                // Pakai kompres yang sama dengan foto (maks 500 KB/halaman), sisi terpanjang 1600px agar teks tetap jelas.
+                hasil.push(await this._kompres(blob, 1600, 0.85));
+                page.cleanup();
+            }
+        } finally {
+            try { doc.destroy(); } catch (e) { /* abaikan */ }
+        }
+        return { gambar: hasil, total: total };
+    },
+
     async lpTambah(input) {
         const files = Array.from(input.files || []);
         input.value = '';
         if (!files.length || !this._lp) return;
         this._lpSimpanJudul();
-        const sisa = this.LAMPIRAN_MAX - this._lp.foto.length;
-        if (sisa <= 0) { toast.error('Maksimal ' + this.LAMPIRAN_MAX + ' foto.'); return; }
-        if (files.length > sisa) toast.info('Hanya ' + sisa + ' foto pertama yang ditambahkan (maksimal ' + this.LAMPIRAN_MAX + ').');
-        for (const f of files.slice(0, sisa)) {
+        if (this.LAMPIRAN_MAX - this._lp.foto.length <= 0) { toast.error('Maksimal ' + this.LAMPIRAN_MAX + ' foto.'); return; }
+        for (const f of files) {
+            const sisa = this.LAMPIRAN_MAX - this._lp.foto.length;
+            if (sisa <= 0) { toast.info('Batas maksimal ' + this.LAMPIRAN_MAX + ' foto tercapai, sisa file tidak ditambahkan.'); break; }
             try {
-                const src = await this._kompres(f);
-                this._lp.foto.push({ fileId: '', base64: src.split(',')[1], src, ket: '' });
+                if (this._isPdf(f)) {
+                    toast.info('Memproses PDF ' + f.name + '...');
+                    const r = await this._pdfKeGambar(f, sisa);
+                    r.gambar.forEach(src => this._lp.foto.push({ fileId: '', base64: src.split(',')[1], src, ket: '' }));
+                    if (r.total > r.gambar.length) toast.info(f.name + ' punya ' + r.total + ' halaman, hanya ' + r.gambar.length + ' halaman pertama yang ditambahkan (maksimal ' + this.LAMPIRAN_MAX + ').');
+                } else {
+                    const src = await this._kompres(f);
+                    this._lp.foto.push({ fileId: '', base64: src.split(',')[1], src, ket: '' });
+                }
             } catch (e) {
                 toast.error(f.name + ': ' + e.message);
             }
+            this._renderLampiran();
         }
         this._renderLampiran();
     },
