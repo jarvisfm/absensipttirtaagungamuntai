@@ -397,7 +397,7 @@ const lembur = {
     _initForm() {
         if (this.form) return;
         const besok = new Date(this._now() + 8 * 3600000 + 86400000).toISOString().slice(0, 10);
-        this.form = { jenis: 'terencana', nominal: {}, tanggal: besok, kategori: 'Hari Kerja Biasa', jamMulai: '17:30', jamSelesai: '20:30', lokasi: 'Kantor', alasan: '', darurat: false, beritaAcara: '', pilih: {} };
+        this.form = { jenis: 'terencana', unit: '', nominal: {}, tanggal: besok, kategori: 'Hari Kerja Biasa', jamMulai: '17:30', jamSelesai: '20:30', lokasi: 'Kantor', alasan: '', darurat: false, beritaAcara: '', pilih: {} };
         this._autoKategori();
     },
     _autoKategori() {
@@ -411,21 +411,22 @@ const lembur = {
         this._initForm(); // form harus ada sebelum dirender (setTab memanggil render() lebih dulu daripada loadTab())
         const f = this.form;
         const opt = (arr, v) => arr.map(x => `<option value="${this._e(x[0])}"${x[0] === v ? ' selected' : ''}>${this._e(x[1])}</option>`).join('');
+        const oto = f.jenis === 'otomatis';
         return `<div class="lbr-card lbr-form">
             <div class="lbr-note">💡 <b>Validasi sistem:</b> hari kerja biasa maksimal 4 jam/hari dan semua hari maksimal 18 jam/minggu (PP 35/2021) - lebih dari itu butuh persetujuan Manajer. SPL diinput minimal 2 jam sebelum mulai. Karyawan yang sedang Cuti/Sakit/Izin otomatis tidak muncul.</div>
             <div class="lbr-f"><label>Jenis SPL</label><select id="lbr-f-jenis" onchange="lembur.setJenis(this.value)">${opt([['terencana', 'SPL Terencana (pelaksana absen Clock-In / Clock-Out)'], ['otomatis', 'SPL Otomatis (tanpa absen, jam & upah ditetapkan pembuat SPL)']], f.jenis)}</select></div>
-            <div class="lbr-box" id="lbr-jenis-info" style="display:${f.jenis === 'otomatis' ? 'block' : 'none'};margin-bottom:10px;"><i class="fas fa-bolt"></i> <b>SPL Otomatis:</b> karyawan hanya perlu Terima / Tolak. Jika diterima, lembur langsung tercatat sesuai <b>jam mulai - selesai</b> yang Anda isi di bawah (tanpa Selfie / Clock-In / Clock-Out) dan upahnya otomatis dihitung. Anda juga boleh mengisi upah manual per karyawan; kosongkan agar dihitung otomatis.</div>
+            <div class="lbr-box" id="lbr-jenis-info" style="display:${f.jenis === 'otomatis' ? 'block' : 'none'};margin-bottom:10px;"><i class="fas fa-bolt"></i> <b>SPL Otomatis:</b> untuk <b>TRD dan Operator yang terjadwal jaga</b> (bukan hari libur / tanggal merah - itu pakai SPL Terencana). Pelaksana dan jam lembur diambil otomatis dari jadwal jaga: jam jaga di atas 8 jam kerja dihitung lembur. Karyawan hanya perlu Terima / Tolak, tanpa Selfie / Clock-In / Clock-Out, dan upahnya otomatis dihitung (boleh diisi manual per karyawan).</div>
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
-                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional']], f.kategori)}</select></div>
+                ${oto ? `<div class="lbr-f"><label>Unit wilayah</label><select id="lbr-f-unit" onchange="lembur.setUnit(this.value)">${this._unitOpts()}</select></div>` : `                <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional']], f.kategori)}</select></div>
                 <div class="lbr-f"><label>Jam mulai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamMulai)}" oninput="lembur.setJam('jamMulai', this)" onblur="lembur.setJam('jamMulai', this, true)"></div>
-                <div class="lbr-f"><label>Jam selesai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamSelesai)}" oninput="lembur.setJam('jamSelesai', this)" onblur="lembur.setJam('jamSelesai', this, true)"></div>
+                <div class="lbr-f"><label>Jam selesai rencana</label><input type="text" inputmode="numeric" maxlength="5" placeholder="HH:MM (24 jam)" autocomplete="off" list="ssc-time-options" value="${this._e(f.jamSelesai)}" oninput="lembur.setJam('jamSelesai', this)" onblur="lembur.setJam('jamSelesai', this, true)"></div>`}
             </div>
             <div class="lbr-f"><label>Lokasi pelaksanaan</label><select onchange="lembur.setF('lokasi', this.value)">${opt([['Kantor', 'Kantor (geofencing aktif)'], ['Lapangan', 'Lapangan / Site (GPS wajib)']], f.lokasi)}</select></div>
             <div class="lbr-f"><label>Alasan / urgensi lembur</label><textarea oninput="lembur.setF('alasan', this.value, true)" placeholder="Mengapa lembur ini diperlukan?">${this._e(f.alasan)}</textarea></div>
             <div class="lbr-f"><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:.82rem;color:#334155;"><input type="checkbox" style="width:auto;" ${f.darurat ? 'checked' : ''} onchange="lembur.setDarurat(this.checked)"> Gangguan Darurat / Operasional (boleh diajukan mendadak, wajib berita acara)</label></div>
             <div class="lbr-f" id="lbr-ba" style="display:${f.darurat ? 'block' : 'none'};"><label>Berita acara gangguan</label><textarea oninput="lembur.setF('beritaAcara', this.value, true)" placeholder="Uraikan gangguan yang terjadi, lokasi, dan dampaknya...">${this._e(f.beritaAcara)}</textarea></div>
-            <div class="lbr-lbl" style="margin:6px 0;">Karyawan pelaksana &amp; target output</div>
+            <div class="lbr-lbl" style="margin:6px 0;">${oto ? 'Karyawan pelaksana (otomatis dari jadwal jaga)' : 'Karyawan pelaksana &amp; target output'}</div>
             <div id="lbr-cand" class="lbr-cand"></div>
             <div id="lbr-sum" style="margin-top:12px;"></div>
             <div class="lbr-acts"><button class="lbr-btn" onclick="lembur.pratinjau()"><i class="fas fa-eye"></i> Pratinjau Dokumen</button>
@@ -458,10 +459,14 @@ const lembur = {
     },
     setJenis(v) {
         this.form.jenis = v === 'otomatis' ? 'otomatis' : 'terencana';
-        const b = this._$('lbr-jenis-info');
-        if (b) b.style.display = this.form.jenis === 'otomatis' ? 'block' : 'none';
-        this._paintCand();
-        this._paintSummary();
+        this.cand = []; this.candInfo = '';
+        this.render();
+        this.loadCand();
+    },
+    setUnit(v) { this.form.unit = v; this.loadCand(); },
+    _unitOpts() {
+        const u = this.otoUnits || [];
+        return `<option value="">Semua unit wilayah</option>` + u.map(x => `<option value="${this._e(x)}"${x === this.form.unit ? ' selected' : ''}>${this._e(x)}</option>`).join('');
     },
     setNominal(id, v) { this.form.nominal[id] = String(v || '').replace(/[^\d.]/g, ''); },
     setDarurat(v) {
@@ -484,11 +489,21 @@ const lembur = {
         const box = this._$('lbr-cand');
         if (box) box.innerHTML = '<div class="lbr-box"><i class="fas fa-spinner fa-spin"></i> Memuat daftar karyawan tim...</div>';
         try {
-            const r = await api.request('getSplCandidates', { tanggal: f.tanggal, ...api._pbAuth() });
-            if (!r || !r.success) throw new Error((r && r.error) || 'Gagal memuat daftar karyawan');
-            this.cand = r.data.karyawan || [];
-            this.candInfo = r.data.disembunyikan ? `${r.data.disembunyikan} karyawan tidak ditampilkan karena sedang Cuti/Sakit/Izin pada tanggal ini.` : '';
-            Object.keys(f.pilih).forEach(id => { if (!this.cand.some(c => c.id === id)) delete f.pilih[id]; });
+            if (f.jenis === 'otomatis') {
+                const r = await api.request('getSplOtoCandidates', { tanggal: f.tanggal, unit: f.unit, ...api._pbAuth() });
+                if (!r || !r.success) throw new Error((r && r.error) || 'Gagal memuat jadwal jaga');
+                this.cand = r.data.karyawan || [];
+                this.otoUnits = r.data.units || [];
+                this.candInfo = r.data.libur ? `Tanggal ini hari libur (${r.data.libur}). SPL Otomatis tidak berlaku di hari libur, gunakan SPL Terencana.` : (r.data.catatan || '');
+                const su = this._$('lbr-f-unit');
+                if (su) su.innerHTML = this._unitOpts();
+            } else {
+                const r = await api.request('getSplCandidates', { tanggal: f.tanggal, ...api._pbAuth() });
+                if (!r || !r.success) throw new Error((r && r.error) || 'Gagal memuat daftar karyawan');
+                this.cand = r.data.karyawan || [];
+                this.candInfo = r.data.disembunyikan ? `${r.data.disembunyikan} karyawan tidak ditampilkan karena sedang Cuti/Sakit/Izin pada tanggal ini.` : '';
+                Object.keys(f.pilih).forEach(id => { if (!this.cand.some(c => c.id === id)) delete f.pilih[id]; });
+            }
         } catch (e) {
             this.cand = [];
             this.candInfo = e.message || 'Gagal memuat daftar karyawan';
@@ -502,7 +517,12 @@ const lembur = {
         if (!box) return;
         const f = this.form;
         if (!this.cand.length) {
-            box.innerHTML = `<div class="lbr-box warn">${this._e(this.candInfo || 'Belum ada karyawan di tim Anda yang tersedia pada tanggal ini.')}</div>`;
+            box.innerHTML = `<div class="lbr-box warn">${this._e(this.candInfo || (f.jenis === 'otomatis' ? 'Tidak ada karyawan terjadwal jaga yang memiliki lembur pada tanggal dan unit ini.' : 'Belum ada karyawan di tim Anda yang tersedia pada tanggal ini.'))}</div>`;
+            return;
+        }
+        if (f.jenis === 'otomatis') {
+            box.innerHTML = this.cand.map((c, i) => `<div class="lbr-c on"><div class="lbr-c-h" style="cursor:default;"><span><b>${this._e(c.nama)}</b><small>${this._e(c.unitWilayah)} &bull; ${this._e(c.sesi)} &bull; lembur ${this._e(c.jamMulai)} - ${this._e(c.jamSelesai)} (${this._dur(c.durasiMenit)})${c.tanggal !== f.tanggal ? ' &bull; ' + this._e(this._tgl(c.tanggal)) : ''} &bull; tercatat: hari itu ${(c.terpakaiHariMenit / 60).toFixed(1)} jam, minggu itu ${(c.terpakaiMingguMenit / 60).toFixed(1)} jam</small></span></div>
+                <input type="text" inputmode="numeric" autocomplete="off" style="margin-top:6px;" placeholder="Upah manual (Rp) - kosongkan agar dihitung otomatis" value="${this._e((f.nominal || {})[c.id] || '')}" oninput="lembur.setNominal('${this._e(c.id)}', this.value)"></div>`).join('') + (this.candInfo ? `<div class="lbr-box warn">${this._e(this.candInfo)}</div>` : '');
             return;
         }
         box.innerHTML = this.cand.map(c => {
@@ -532,6 +552,7 @@ const lembur = {
         const el = this._$('lbr-sum');
         if (!el || !this.form) return;
         const f = this.form;
+        if (f.jenis === 'otomatis') { this._paintSummaryOto(el); return; }
         const dur = this._durasiForm();
         const warn = [];
         let butuh = false;
@@ -553,8 +574,38 @@ const lembur = {
             ${warn.map(w => `<div class="lbr-box warn" style="margin:4px 0;">${this._e(w)}</div>`).join('')}`;
     },
 
+    _paintSummaryOto(el) {
+        const f = this.form;
+        const warn = [];
+        let butuh = false;
+        const grup = {};
+        this.cand.forEach(c => {
+            grup[`${c.tanggal}|${c.jamMulai}|${c.jamSelesai}`] = c;
+            if (c.terpakaiHariMenit + c.durasiMenit > 240) { butuh = true; warn.push(`${c.nama}: melebihi 4 jam pada hari itu → butuh persetujuan Manajer.`); }
+            if (c.terpakaiMingguMenit + c.durasiMenit > 1080) { butuh = true; warn.push(`${c.nama}: melebihi 18 jam pada minggu itu → butuh persetujuan Manajer.`); }
+        });
+        if (this.ctx && this.ctx.emp && this.ctx.bolehDivisi) butuh = false;
+        if (!f.darurat) {
+            Object.keys(grup).forEach(k => {
+                const c = grup[k];
+                const sisa = (this._mulaiMs(c.tanggal, c.jamMulai) - this._now()) / 60000;
+                if (sisa < 120) warn.push(sisa < 0 ? `Lembur ${c.jamMulai} sudah lewat. Pilih "Gangguan Darurat / Operasional" bila ini kejadian mendadak.` : `Lembur ${c.jamMulai} kurang dari 2 jam lagi: SPL harus diinput minimal 2 jam sebelum mulai.`);
+            });
+        }
+        const n = Object.keys(grup).length;
+        el.innerHTML = `<div class="lbr-sum"><span class="lbr-st acc"><i class="fas fa-users"></i> ${this.cand.length} karyawan</span>
+            <span class="lbr-st ${n ? 'acc' : 'off'}"><i class="fas fa-file-lines"></i> ${n} SPL</span>
+            <span class="lbr-st ${butuh ? 'wait' : 'done'}">${butuh ? 'Butuh persetujuan Manajer' : 'Langsung terbit'}</span><span class="lbr-st acc"><i class="fas fa-bolt"></i> Otomatis: tanpa absen</span></div>
+            ${warn.map(w => `<div class="lbr-box warn" style="margin:4px 0;">${this._e(w)}</div>`).join('')}`;
+    },
+
     _draft() {
         const f = this.form;
+        if (f.jenis === 'otomatis') {
+            const nominal = {};
+            this.cand.forEach(c => { if ((f.nominal || {})[c.id]) nominal[c.id] = f.nominal[c.id]; });
+            return { jenis: 'otomatis', tanggal: f.tanggal, unit: f.unit, lokasi: f.lokasi, alasan: f.alasan.trim(), darurat: f.darurat, beritaAcara: f.beritaAcara.trim(), nominal: nominal, pelaksana: [] };
+        }
         return {
             jenis: f.jenis, tanggal: f.tanggal, kategori: f.kategori, jamMulai: f.jamMulai, jamSelesai: f.jamSelesai, lokasi: f.lokasi,
             alasan: f.alasan.trim(), darurat: f.darurat, beritaAcara: f.beritaAcara.trim(),
@@ -565,9 +616,9 @@ const lembur = {
     async kirimSpl() {
         const d = this._draft();
         if (!d.tanggal) { this._toast('error', 'Tanggal lembur wajib diisi'); return; }
-        if (!d.pelaksana.length) { this._toast('error', 'Pilih minimal 1 karyawan pelaksana'); return; }
+        if (d.jenis === 'otomatis' ? !this.cand.length : !d.pelaksana.length) { this._toast('error', d.jenis === 'otomatis' ? 'Tidak ada karyawan terjadwal jaga yang bisa diberi SPL pada tanggal ini' : 'Pilih minimal 1 karyawan pelaksana'); return; }
         if (!d.alasan) { this._toast('error', 'Alasan / urgensi lembur wajib diisi'); return; }
-        const kosong = d.pelaksana.filter(p => !p.uraian);
+        const kosong = d.jenis === 'otomatis' ? [] : d.pelaksana.filter(p => !p.uraian);
         if (kosong.length) { this._toast('error', 'Lengkapi uraian tugas untuk semua karyawan yang dipilih.'); return; }
         const r = await this._kirim('createSpl', d, null, true);
         if (!r) return;
@@ -586,6 +637,18 @@ const lembur = {
     pratinjau() {
         const d = this._draft();
         const me = (this.ctx && this.ctx.emp) || {};
+        if (d.jenis === 'otomatis') {
+            if (!this.cand.length) { this._toast('error', 'Belum ada karyawan terjadwal jaga untuk dipratinjau'); return; }
+            const grup = {};
+            this.cand.forEach(c => { (grup[`${c.tanggal}|${c.jamMulai}|${c.jamSelesai}`] = grup[`${c.tanggal}|${c.jamMulai}|${c.jamSelesai}`] || []).push(c); });
+            const html = Object.keys(grup).map(k => { const g = grup[k]; return this._docHtml({
+                nomorSurat: '... / SPL / ... / ... / ' + (d.tanggal || '').slice(0, 4), pemberiNama: me.nama, pemberiNik: me.nik, pemberiJabatan: me.jabatan, bagian: me.bagian,
+                jenis: 'otomatis', tanggal: g[0].tanggal, kategori: 'Hari Kerja Biasa', jamMulai: g[0].jamMulai, jamSelesai: g[0].jamSelesai, durasiMenit: g[0].durasiMenit, lokasi: d.lokasi, alasan: d.alasan,
+                status: 'Pratinjau', details: g.map(c => ({ userNama: c.nama, userNik: c.nik, userJabatan: c.jabatan, uraian: 'Jaga sesuai jadwal (' + c.sesi + ') - SPL Otomatis', status: 'menunggu_konfirmasi' }))
+            }, false); }).join('<div style="page-break-after:always;"></div>');
+            this._buka(html);
+            return;
+        }
         const spl = {
             nomorSurat: '... / SPL / ... / ... / ' + (d.tanggal || '').slice(0, 4), pemberiNama: me.nama, pemberiNik: me.nik, pemberiJabatan: me.jabatan, bagian: me.bagian,
             jenis: d.jenis, tanggal: d.tanggal, kategori: d.kategori, jamMulai: d.jamMulai, jamSelesai: d.jamSelesai, durasiMenit: this._durasiForm(), lokasi: d.lokasi, alasan: d.alasan,
