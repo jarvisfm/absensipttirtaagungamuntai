@@ -68,6 +68,7 @@ const lembur = {
         const x = this.DET[d.status] || [d.status, 'off'];
         return `<span class="lbr-st ${x[1]}">${this._e(x[0])}</span>`;
     },
+    _jenisBadge(s) { return s && s.jenis === 'otomatis' ? ' <span class="lbr-st acc" style="font-size:.62rem;" title="Tanpa absen: jam & upah ditetapkan pembuat SPL"><i class="fas fa-bolt"></i> SPL Otomatis</span>' : ''; },
     _stHdr(s) { return `<span class="lbr-st ${this.HDR[s] || 'off'}">${this._e(s)}</span>`; },
 
     // ── siklus ──────────────────────────────────────────────
@@ -284,7 +285,7 @@ const lembur = {
         if (s.status === 'Dibatalkan') {
             isi = '<div class="lbr-box">SPL ini dibatalkan oleh pemberi perintah.</div>';
         } else if (d.canRespond) {
-            isi = `<div class="lbr-lbl" style="margin:8px 0 6px;">Konfirmasi kesediaan lembur</div>
+            isi = (s.jenis === 'otomatis' ? `<div class="lbr-box"><i class="fas fa-bolt"></i> <b>SPL Otomatis:</b> tanpa absen. Jika Anda terima, lembur langsung tercatat <b>${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)} WITA (${this._dur(s.durasiMenit)})</b> dan masuk perhitungan upah.</div>` : '') + `<div class="lbr-lbl" style="margin:8px 0 6px;">Konfirmasi kesediaan lembur</div>
                 <div class="lbr-acts two"><button class="lbr-btn ok" onclick="lembur.terima('${d.id}')"><i class="fas fa-check"></i> Terima Tugas</button>
                 <button class="lbr-btn" onclick="lembur.tolak('${d.id}')"><i class="fas fa-xmark"></i> Tolak</button></div>`;
         } else if (d.status === 'diterima' && !d.terlewat) {
@@ -317,7 +318,7 @@ const lembur = {
         }
         return `<div class="lbr-card lbr-spl ${cls}">
             <div class="lbr-spl-top"><div><div class="lbr-no">${this._e(s.nomorSurat)}</div>
-            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)}</div></div>${this._stDet(d)}</div>
+            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)}${this._jenisBadge(s)}</div></div>${this._stDet(d)}</div>
             ${this._infoDasar(s)}
             <div class="lbr-box"><b>Target output:</b> ${this._e(d.uraian)}</div>
             ${isi}
@@ -396,7 +397,7 @@ const lembur = {
     _initForm() {
         if (this.form) return;
         const besok = new Date(this._now() + 8 * 3600000 + 86400000).toISOString().slice(0, 10);
-        this.form = { tanggal: besok, kategori: 'Hari Kerja Biasa', jamMulai: '17:30', jamSelesai: '20:30', lokasi: 'Kantor', alasan: '', darurat: false, beritaAcara: '', pilih: {} };
+        this.form = { jenis: 'terencana', nominal: {}, tanggal: besok, kategori: 'Hari Kerja Biasa', jamMulai: '17:30', jamSelesai: '20:30', lokasi: 'Kantor', alasan: '', darurat: false, beritaAcara: '', pilih: {} };
         this._autoKategori();
     },
     _autoKategori() {
@@ -412,6 +413,8 @@ const lembur = {
         const opt = (arr, v) => arr.map(x => `<option value="${this._e(x[0])}"${x[0] === v ? ' selected' : ''}>${this._e(x[1])}</option>`).join('');
         return `<div class="lbr-card lbr-form">
             <div class="lbr-note">💡 <b>Validasi sistem:</b> hari kerja biasa maksimal 4 jam/hari dan semua hari maksimal 18 jam/minggu (PP 35/2021) - lebih dari itu butuh persetujuan Manajer. SPL diinput minimal 2 jam sebelum mulai. Karyawan yang sedang Cuti/Sakit/Izin otomatis tidak muncul.</div>
+            <div class="lbr-f"><label>Jenis SPL</label><select id="lbr-f-jenis" onchange="lembur.setJenis(this.value)">${opt([['terencana', 'SPL Terencana (pelaksana absen Clock-In / Clock-Out)'], ['otomatis', 'SPL Otomatis (tanpa absen, jam & upah ditetapkan pembuat SPL)']], f.jenis)}</select></div>
+            <div class="lbr-box" id="lbr-jenis-info" style="display:${f.jenis === 'otomatis' ? 'block' : 'none'};margin-bottom:10px;"><i class="fas fa-bolt"></i> <b>SPL Otomatis:</b> karyawan hanya perlu Terima / Tolak. Jika diterima, lembur langsung tercatat sesuai <b>jam mulai - selesai</b> yang Anda isi di bawah (tanpa Selfie / Clock-In / Clock-Out) dan upahnya otomatis dihitung. Anda juga boleh mengisi upah manual per karyawan; kosongkan agar dihitung otomatis.</div>
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
                 <div class="lbr-f"><label>Kategori hari</label><select id="lbr-f-kategori" onchange="lembur.setF('kategori', this.value)">${opt([['Hari Kerja Biasa', 'Hari Kerja Biasa'], ['Hari Libur Mingguan / Nasional', 'Hari Libur Mingguan / Nasional']], f.kategori)}</select></div>
@@ -453,6 +456,14 @@ const lembur = {
         el.value = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
         this.setF(k, el.value);
     },
+    setJenis(v) {
+        this.form.jenis = v === 'otomatis' ? 'otomatis' : 'terencana';
+        const b = this._$('lbr-jenis-info');
+        if (b) b.style.display = this.form.jenis === 'otomatis' ? 'block' : 'none';
+        this._paintCand();
+        this._paintSummary();
+    },
+    setNominal(id, v) { this.form.nominal[id] = String(v || '').replace(/[^\d.]/g, ''); },
     setDarurat(v) {
         this.form.darurat = !!v;
         const b = this._$('lbr-ba');
@@ -498,12 +509,13 @@ const lembur = {
             const on = f.pilih[c.id] !== undefined;
             return `<div class="lbr-c${on ? ' on' : ''}"><label class="lbr-c-h"><input type="checkbox" ${on ? 'checked' : ''} onchange="lembur.pilihKaryawan('${this._e(c.id)}', this.checked)">
                 <span><b>${this._e(c.nama)}</b><small>${this._e(c.jabatan)} &bull; lembur tercatat: hari itu ${(c.terpakaiHariMenit / 60).toFixed(1)} jam, minggu itu ${(c.terpakaiMingguMenit / 60).toFixed(1)} jam</small></span></label>
-                ${on ? `<textarea placeholder="Uraian tugas / target output untuk ${this._e(c.nama)}" oninput="lembur.setUraian('${this._e(c.id)}', this.value)">${this._e(f.pilih[c.id])}</textarea>` : ''}</div>`;
+                ${on ? `<textarea placeholder="Uraian tugas / target output untuk ${this._e(c.nama)}" oninput="lembur.setUraian('${this._e(c.id)}', this.value)">${this._e(f.pilih[c.id])}</textarea>` : ''}
+                ${on && f.jenis === 'otomatis' ? `<input type="text" inputmode="numeric" autocomplete="off" style="margin-top:6px;" placeholder="Upah manual (Rp) - kosongkan agar dihitung otomatis" value="${this._e((f.nominal || {})[c.id] || '')}" oninput="lembur.setNominal('${this._e(c.id)}', this.value)">` : ''}</div>`;
         }).join('') + (this.candInfo ? `<div class="lbr-box warn">${this._e(this.candInfo)}</div>` : '');
     },
     pilihKaryawan(id, on) {
         if (on) this.form.pilih[id] = this.form.pilih[id] || '';
-        else delete this.form.pilih[id];
+        else { delete this.form.pilih[id]; if (this.form.nominal) delete this.form.nominal[id]; }
         this._paintCand();
         this._paintSummary();
     },
@@ -537,16 +549,16 @@ const lembur = {
         }
         el.innerHTML = `<div class="lbr-sum"><span class="lbr-st acc"><i class="fas fa-clock"></i> ${dur > 0 ? this._dur(dur) : '-'}</span>
             <span class="lbr-st ${dipilih.length ? 'acc' : 'off'}"><i class="fas fa-users"></i> ${dipilih.length} karyawan</span>
-            <span class="lbr-st ${butuh ? 'wait' : 'done'}">${butuh ? 'Butuh persetujuan Manajer' : 'Langsung terbit'}</span></div>
+            <span class="lbr-st ${butuh ? 'wait' : 'done'}">${butuh ? 'Butuh persetujuan Manajer' : 'Langsung terbit'}</span>${f.jenis === 'otomatis' ? '<span class="lbr-st acc"><i class="fas fa-bolt"></i> Otomatis: tanpa absen</span>' : ''}</div>
             ${warn.map(w => `<div class="lbr-box warn" style="margin:4px 0;">${this._e(w)}</div>`).join('')}`;
     },
 
     _draft() {
         const f = this.form;
         return {
-            tanggal: f.tanggal, kategori: f.kategori, jamMulai: f.jamMulai, jamSelesai: f.jamSelesai, lokasi: f.lokasi,
+            jenis: f.jenis, tanggal: f.tanggal, kategori: f.kategori, jamMulai: f.jamMulai, jamSelesai: f.jamSelesai, lokasi: f.lokasi,
             alasan: f.alasan.trim(), darurat: f.darurat, beritaAcara: f.beritaAcara.trim(),
-            pelaksana: Object.keys(f.pilih).map(id => ({ userId: id, uraian: (f.pilih[id] || '').trim() }))
+            pelaksana: Object.keys(f.pilih).map(id => ({ userId: id, uraian: (f.pilih[id] || '').trim(), nominal: f.jenis === 'otomatis' ? ((f.nominal || {})[id] || '') : '' }))
         };
     },
 
@@ -563,7 +575,7 @@ const lembur = {
         if (x.butuhApproval) {
             this._toast('info', `SPL ${x.nomorSurat} dikirim ke Manajer untuk persetujuan (melebihi kuota).`);
         } else {
-            this._toast('success', `SPL ${x.nomorSurat} terbit. Notifikasi dikirim ke karyawan.`);
+            this._toast('success', `SPL ${x.nomorSurat} terbit. Notifikasi dikirim ke karyawan.` + (d.jenis === 'otomatis' ? ' (SPL Otomatis: lembur tercatat setelah karyawan menerima.)' : ''));
         }
         this.form = null; this.cand = [];
         this.tab = 'tim';
@@ -576,7 +588,7 @@ const lembur = {
         const me = (this.ctx && this.ctx.emp) || {};
         const spl = {
             nomorSurat: '... / SPL / ... / ... / ' + (d.tanggal || '').slice(0, 4), pemberiNama: me.nama, pemberiNik: me.nik, pemberiJabatan: me.jabatan, bagian: me.bagian,
-            tanggal: d.tanggal, kategori: d.kategori, jamMulai: d.jamMulai, jamSelesai: d.jamSelesai, durasiMenit: this._durasiForm(), lokasi: d.lokasi, alasan: d.alasan,
+            jenis: d.jenis, tanggal: d.tanggal, kategori: d.kategori, jamMulai: d.jamMulai, jamSelesai: d.jamSelesai, durasiMenit: this._durasiForm(), lokasi: d.lokasi, alasan: d.alasan,
             status: 'Pratinjau', details: d.pelaksana.map(p => { const c = this.cand.find(k => k.id === p.userId) || {}; return { userNama: c.nama, userNik: c.nik, userJabatan: c.jabatan, uraian: p.uraian, status: 'menunggu_konfirmasi' }; })
         };
         this._buka(this._docHtml(spl, false));
@@ -594,7 +606,7 @@ const lembur = {
         const dets = s.details.map(d => this._barisPelaksana(s, d)).join('');
         return `<div class="lbr-card lbr-spl act">
             <div class="lbr-spl-top"><div><div class="lbr-no">${this._e(s.nomorSurat)}</div>
-            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)} (${this._dur(s.durasiMenit)})</div></div>${this._stHdr(s.status)}</div>
+            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)} (${this._dur(s.durasiMenit)})${this._jenisBadge(s)}</div></div>${this._stHdr(s.status)}</div>
             <div class="lbr-meta"><span><i class="fas fa-calendar-day"></i>${this._e(s.kategori)}</span><span><i class="fas fa-location-dot"></i>${this._e(s.lokasi)}</span></div>
             <div class="lbr-box"><b>Alasan:</b> ${this._e(s.alasan)}${s.darurat ? `<br><b>Berita acara:</b> ${this._e(s.beritaAcara)}` : ''}</div>
             ${s.status === 'Menunggu Approval' ? `<div class="lbr-box warn"><b>Menunggu persetujuan Manajer</b> - ${this._e(s.alasanApproval)}</div>` : ''}
@@ -611,6 +623,10 @@ const lembur = {
             real = `<div style="font-size:.78rem;margin-top:6px;"><b>Realisasi:</b> ${this._hm(d.clockInAt)}${d.clockOutAt ? ' s/d ' + this._hm(d.clockOutAt) : ' (berjalan)'} WITA${d.clockOutAt ? ` &bull; aktual ${this._dur(d.durasiAktualMenit)} &bull; efektif ${this._dur(d.durasiEfektifMenit)}` : ''}</div>
                 <div class="lbr-links">${d.clockInFoto ? `<a href="${this._e(d.clockInFoto)}" target="_blank" rel="noopener">Foto masuk</a>` : ''}${d.clockOutFoto ? `<a href="${this._e(d.clockOutFoto)}" target="_blank" rel="noopener">Foto selesai</a>` : ''}${d.lampiranUrl ? `<a href="${this._e(d.lampiranUrl)}" target="_blank" rel="noopener">Lampiran bukti</a>` : ''}</div>
                 <div style="font-size:.72rem;color:#64748B;margin-top:3px;">GPS masuk: ${this._e(d.clockInKoordinat || '-')}${d.clockInInfo ? ' &bull; ' + this._e(d.clockInInfo) : ''}${d.clockOutKoordinat ? ' &bull; GPS selesai: ' + this._e(d.clockOutKoordinat) : ''}</div>`;
+        }
+        if (s.jenis === 'otomatis') {
+            if (d.nominalManual) real += `<div style="font-size:.78rem;margin-top:6px;"><b>Upah manual:</b> ${this._rp(d.nominalManual)}</div>`;
+            if (d.status === 'terverifikasi') real += `<div style="font-size:.78rem;margin-top:6px;"><b>Tercatat otomatis:</b> ${this._dur(d.durasiEfektifMenit)}${d.nominalUpah !== undefined ? ' &bull; upah ' + this._rp(d.nominalUpah) : ''}</div>`;
         }
         const lap = d.laporan ? `<div class="lbr-box" style="margin-top:6px;"><b>Laporan karyawan:</b> ${this._e(d.laporan)}</div>` : '';
         let ver = '';
@@ -651,7 +667,7 @@ const lembur = {
         if (!list.length) return '<div class="lbr-empty"><i class="fas fa-circle-check"></i><p>Tidak ada SPL yang menunggu persetujuan Anda.</p></div>';
         return `<div class="lbr-list one">${list.map(s => `<div class="lbr-card lbr-spl act">
             <div class="lbr-spl-top"><div><div class="lbr-no">${this._e(s.nomorSurat)}</div>
-            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)} (${this._dur(s.durasiMenit)})</div></div>${this._stHdr(s.status)}</div>
+            <div class="lbr-when">${this._e(this._tgl(s.tanggal))} &bull; ${this._e(s.jamMulai)} - ${this._e(s.jamSelesai)} (${this._dur(s.durasiMenit)})${this._jenisBadge(s)}</div></div>${this._stHdr(s.status)}</div>
             <div class="lbr-meta"><span><i class="fas fa-user-tie"></i>Pemberi: <b>${this._e(s.pemberiNama)}</b></span><span><i class="fas fa-calendar-day"></i>${this._e(s.kategori)}</span><span><i class="fas fa-location-dot"></i>${this._e(s.lokasi)}</span></div>
             <div class="lbr-box warn"><b>Mengapa butuh persetujuan:</b> ${this._e(s.alasanApproval)}</div>
             <div class="lbr-box"><b>Alasan lembur:</b> ${this._e(s.alasan)}${s.darurat ? `<br><b>Berita acara:</b> ${this._e(s.beritaAcara)}` : ''}</div>
@@ -692,7 +708,7 @@ const lembur = {
             ${rekap ? `<div class="lbr-card lbr-stat"><b>${this._rp(nominal)}</b><small>Estimasi upah lembur</small></div>` : ''}</div>`;
         if (!rows.length) return h + '<div class="lbr-empty"><i class="fas fa-folder-open"></i><p>Tidak ada data lembur pada bulan ini.</p></div>';
         h += `<div class="lbr-card lbr-tbl-wrap"><table class="lbr-tbl"><thead><tr><th>Nomor SPL</th><th>Tanggal</th><th>Pelaksana</th><th>Bagian</th><th>Rencana</th><th>Status</th><th>Efektif</th>${rekap ? '<th>Estimasi Upah</th>' : ''}<th></th></tr></thead><tbody>
-            ${rows.map(r => `<tr><td>${this._e(r.s.nomorSurat)}</td><td>${this._e(this._tgl(r.s.tanggal))}</td><td><b>${this._e(r.d.userNama)}</b><br><small style="color:#64748B;">oleh ${this._e(r.s.pemberiNama)}</small></td>
+            ${rows.map(r => `<tr><td>${this._e(r.s.nomorSurat)}${this._jenisBadge(r.s)}</td><td>${this._e(this._tgl(r.s.tanggal))}</td><td><b>${this._e(r.d.userNama)}</b><br><small style="color:#64748B;">oleh ${this._e(r.s.pemberiNama)}</small></td>
             <td>${this._e(r.s.bagian)}</td><td>${this._e(r.s.jamMulai)} - ${this._e(r.s.jamSelesai)}</td><td>${r.s.status === 'Terbit' ? this._stDet(r.d) : this._stHdr(r.s.status)}</td>
             <td>${r.d.status === 'terverifikasi' ? this._dur(r.d.durasiEfektifMenit) : '-'}</td>${rekap ? `<td>${r.d.status === 'terverifikasi' && r.d.nominalUpah !== undefined ? this._rp(r.d.nominalUpah) : '-'}${r.d.canEditUpah ? ` <button class="lbr-btn sm" title="Edit upah" onclick="lembur.editUpah('${r.d.id}', ${Number(r.d.nominalUpah) || 0})"><i class="fas fa-pen"></i></button>` : ''}</td>` : ''}
             <td><button class="lbr-btn sm" onclick="lembur.cetak('${r.s.id}', '${tab}')"><i class="fas fa-print"></i></button></td></tr>`).join('')}
@@ -728,11 +744,11 @@ const lembur = {
         if (btn) btn.disabled = true;
         try {
             await this._ensureXlsx();
-            const head = ['Nomor SPL', 'Tanggal', 'Bagian', 'Pemberi Perintah', 'Pelaksana', 'NIK', 'Kategori Hari', 'Lokasi', 'Rencana Mulai', 'Rencana Selesai', 'Status', 'Clock-In', 'Clock-Out', 'Durasi Aktual (menit)', 'Durasi Efektif (menit)', 'Estimasi Upah', 'Uraian Tugas', 'Laporan'];
+            const head = ['Nomor SPL', 'Tanggal', 'Bagian', 'Pemberi Perintah', 'Pelaksana', 'NIK', 'Kategori Hari', 'Lokasi', 'Rencana Mulai', 'Rencana Selesai', 'Status', 'Clock-In', 'Clock-Out', 'Durasi Aktual (menit)', 'Durasi Efektif (menit)', 'Estimasi Upah', 'Uraian Tugas', 'Laporan', 'Jenis SPL'];
             const aoa = [head].concat(rows.map(({ s, d }) => [s.nomorSurat, s.tanggal, s.bagian, s.pemberiNama, d.userNama, d.userNik, s.kategori, s.lokasi, s.jamMulai, s.jamSelesai,
-                (this.DET[d.status] || [d.status])[0], this._hm(d.clockInAt), this._hm(d.clockOutAt), d.durasiAktualMenit || 0, d.durasiEfektifMenit || 0, d.nominalUpah !== undefined ? d.nominalUpah : '', d.uraian, d.laporan]));
+                (this.DET[d.status] || [d.status])[0], this._hm(d.clockInAt), this._hm(d.clockOutAt), d.durasiAktualMenit || 0, d.durasiEfektifMenit || 0, d.nominalUpah !== undefined ? d.nominalUpah : '', d.uraian, d.laporan, s.jenis === 'otomatis' ? 'Otomatis' : 'Terencana']));
             const ws = XLSX.utils.aoa_to_sheet(aoa);
-            ws['!cols'] = head.map((h, i) => ({ wch: i >= 16 ? 40 : 18 }));
+            ws['!cols'] = head.map((h, i) => ({ wch: i >= 16 && i <= 17 ? 40 : 18 }));
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, 'Lembur');
             XLSX.writeFile(wb, `Rekap_Lembur_${this.bulan}.xlsx`);
@@ -768,7 +784,7 @@ const lembur = {
         const baris = dets.map((d, i) => `<tr><td style="text-align:center;">${i + 1}.</td><td>${e(d.userNama)}</td><td>${e(d.userNik)}</td><td>${e(d.userJabatan)}</td><td>${e(d.uraian)}</td></tr>`).join('')
             || '<tr><td style="text-align:center;">1.</td><td></td><td></td><td></td><td></td></tr>';
         const real = dets.map(d => `<tr><td>${e(d.userNama)}</td><td>${s.jamMulai ? e(s.jamMulai) : '...'} - ${e(s.jamSelesai || '...')} WITA<br>(${this._dur(s.durasiMenit)})</td>
-            <td>${d.clockInAt ? this._hm(d.clockInAt) + ' - ' + this._hm(d.clockOutAt) + ' WITA' : '-'}</td><td>${d.status === 'terverifikasi' ? this._dur(d.durasiEfektifMenit) : (d.clockOutAt ? this._dur(d.durasiEfektifMenit) + ' (menunggu verifikasi)' : '-')}</td></tr>`).join('');
+            <td>${d.clockInAt ? this._hm(d.clockInAt) + ' - ' + this._hm(d.clockOutAt) + ' WITA' : (s.jenis === 'otomatis' ? 'Tanpa absen (SPL Otomatis)' : '-')}</td><td>${d.status === 'terverifikasi' ? this._dur(d.durasiEfektifMenit) : (d.clockOutAt ? this._dur(d.durasiEfektifMenit) + ' (menunggu verifikasi)' : '-')}</td></tr>`).join('');
         const satu = dets.length === 1 ? dets[0].userNama : '';
         const kolom = (judul, nama, jab) => `<td style="text-align:center;width:33%;"><b>${judul}</b><br><br><br><br>( ${e(nama) || '.................................'} )<br><b>${jab}</b></td>`;
         return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>SPL ${e(s.nomorSurat)}</title>
