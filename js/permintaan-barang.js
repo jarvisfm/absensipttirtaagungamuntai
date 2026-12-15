@@ -277,6 +277,10 @@ const permintaanBarang = {
             <div id="pb-items"></div>
             <datalist id="pb-katalog"></datalist>
 
+            <label class="pb-lbl">Tanda Tangan Pemohon <span class="pb-req">Wajib</span></label>
+            <div class="pb-sig-wrap"><canvas id="pb-sig-pemohon"></canvas></div>
+            <button type="button" class="pb-btn pb-btn-sm" onclick="permintaanBarang._clearSignature('_sigP')"><i class="fas fa-eraser"></i> Hapus tanda tangan</button>
+
             <h4 class="pb-h4">Alur Persetujuan</h4>
             <ol class="pb-chain">${chain}</ol>
             <p class="pb-note">Alur dibentuk otomatis dari data kepegawaian Anda. Tahap yang sama dengan pemohon dilewati.</p>
@@ -289,6 +293,7 @@ const permintaanBarang = {
     },
 
     async _initForm() {
+        this._initSignature('pb-sig-pemohon', '_sigP');
         this._itemSeq = 0;
         if (this.editing && this.editing.items.length) this.editing.items.forEach(it => this.addItem(it));
         else this.addItem();
@@ -601,12 +606,15 @@ const permintaanBarang = {
         if (!items.length) { toast.error('Isi minimal 1 barang lengkap (nama, jumlah, satuan).'); return; }
         if (items.length !== ada) { toast.error('Ada barang yang belum lengkap. Lengkapi atau hapus barang tersebut.'); return; }
 
+        const ttdPemohon = this._exportSignature('_sigP');
+        if (!ttdPemohon) { toast.error('Tanda tangan pemohon wajib diisi.'); return; }
+
         this._submitting = true;
         const btn = document.getElementById('pb-submit');
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...'; }
         try {
             const payload = {
-                keperluan, items,
+                keperluan, items, ttdPemohon,
                 subBidang: document.getElementById('pb-subBidang').value.trim(),
                 wilayah: document.getElementById('pb-wilayah').value.trim()
             };
@@ -716,7 +724,8 @@ const permintaanBarang = {
 
     _stepTable(p) {
         const th = ['Pemohon'].concat(p.steps.map(s => s.jabatan)).map(h => `<th>${this._e(h)}</th>`).join('');
-        const sign = [`<td class="pb-ok">✔</td>`].concat(p.steps.map(s => {
+        const imgP = this.detailTtd.pemohon;
+        const sign = [imgP ? `<td><img src="data:image/png;base64,${imgP}" alt="TTD"></td>` : `<td class="pb-ok">✔</td>`].concat(p.steps.map(s => {
             const img = this.detailTtd[s.key];
             return img ? `<td><img src="data:image/png;base64,${img}" alt="TTD"></td>` : '<td class="pb-blank">(.........)</td>';
         })).join('');
@@ -978,8 +987,8 @@ const permintaanBarang = {
     },
 
     // ── Tanda tangan (canvas) ──────────────────────────────
-    _initSignature() {
-        const cv = document.getElementById('pb-sig');
+    _initSignature(canvasId, slot) {
+        const cv = document.getElementById(canvasId || 'pb-sig');
         if (!cv) return;
         const w = cv.parentElement.clientWidth || 320;
         const h = 150;
@@ -987,7 +996,7 @@ const permintaanBarang = {
         const ctx = cv.getContext('2d');
         ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
         const st = { drawing: false, dirty: false, last: null };
-        this._sig = { cv, ctx, st };
+        this[slot || '_sig'] = { cv, ctx, st };
         const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) }; };
         cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); st.drawing = true; st.last = pos(e); ctx.beginPath(); ctx.arc(st.last.x, st.last.y, 1, 0, 6.3); ctx.fill(); st.dirty = true; });
         cv.addEventListener('pointermove', e => { if (!st.drawing) return; e.preventDefault(); const p = pos(e); ctx.beginPath(); ctx.moveTo(st.last.x, st.last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); st.last = p; });
@@ -995,17 +1004,19 @@ const permintaanBarang = {
         cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     },
 
-    _clearSignature() {
-        if (!this._sig) return;
-        const { cv, ctx, st } = this._sig;
+    _clearSignature(slot) {
+        const sg = this[slot || '_sig'];
+        if (!sg) return;
+        const { cv, ctx, st } = sg;
         ctx.clearRect(0, 0, cv.width, cv.height);
         st.dirty = false;
     },
 
     /** PNG transparan, diperkecil (lebar maks 360px) supaya ringan disimpan. */
-    _exportSignature() {
-        if (!this._sig || !this._sig.st.dirty) return '';
-        const { cv } = this._sig;
+    _exportSignature(slot) {
+        const sg = this[slot || '_sig'];
+        if (!sg || !sg.st.dirty) return '';
+        const { cv } = sg;
         const scale = Math.min(1, 360 / cv.width);
         const out = document.createElement('canvas');
         out.width = Math.round(cv.width * scale); out.height = Math.round(cv.height * scale);
@@ -1149,7 +1160,7 @@ const permintaanBarang = {
             <td class="c">${i + 1}</td><td>${e(it.nama)}</td><td>${e(it.spesifikasi || '')}</td>
             <td class="c">${e(it.jumlah)}</td><td class="c">${e(it.satuan)}</td><td>${e(it.keterangan || '')}</td></tr>`).join('');
 
-        const baris = [{ jabatan: 'Pemohon,<br>' + e(p.pemohonJabatan || ''), nama: e(p.pemohonNama), img: '', tgl: e(p.tanggal) }]
+        const baris = [{ jabatan: 'Pemohon,<br>' + e(p.pemohonJabatan || ''), nama: e(p.pemohonNama), img: this.detailTtd.pemohon ? `<img src="data:image/png;base64,${this.detailTtd.pemohon}">` : '', tgl: e(p.tanggal) }]
             .concat(p.steps.map(s => {
                 const img = this.detailTtd[s.key];
                 let nama = e(s.nama);
