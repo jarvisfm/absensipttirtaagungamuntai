@@ -902,8 +902,8 @@ const izin = {
                 // padahal data tidak tersimpan. Tampilkan alasan sebenarnya & jangan
                 // reset form supaya isian user tidak hilang.
                 if (result.code === 'perlu_tukar_jadwal') {
-                    // Operator/TRD: wajib Tukar Jadwal Harian (disetujui) dulu. Pesannya panjang, tampilkan lebih lama.
-                    toast.show(result.error, 'warning', 'Tukar Jadwal Harian Dulu', 12000);
+                    // Operator/SATPAM/TRD: wajib Tukar Jadwal Harian (disetujui) dulu - tampil sebagai modal.
+                    tukarJadwalPrompt.tampil(result.error);
                 } else {
                     toast.error(result.error || 'Gagal mengirim pengajuan izin.');
                 }
@@ -1989,6 +1989,26 @@ window.initIzin = () => {
 
 // Expose
 window.izin = izin;
+
+// Modal peringatan "Tukar Jadwal Harian Dulu" (dipakai juga oleh cuti.js).
+window.tukarJadwalPrompt = {
+    tampil(pesan) {
+        const el = document.getElementById('modal-tukar-jadwal-required');
+        const p = document.getElementById('tjp-pesan');
+        if (!el || !p) { toast.show(pesan, 'warning', 'Tukar Jadwal Harian Dulu', 12000); return; }
+        p.textContent = pesan;
+        el.style.display = 'flex';
+    },
+    tutup() {
+        const el = document.getElementById('modal-tukar-jadwal-required');
+        if (el) el.style.display = 'none';
+    },
+    keJadwalJaga() {
+        this.tutup();
+        if (window.formModal && formModal.close) { try { formModal.close('izin', true); formModal.close('cuti', true); } catch (e) { /* abaikan */ } }
+        router.navigate('jadwal-jaga-operator');
+    }
+};
 
 /**
  * [TAMBAHAN 2026-10-06] Helper tampilan bersama untuk halaman Approval
