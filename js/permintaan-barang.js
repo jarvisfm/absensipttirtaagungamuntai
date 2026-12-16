@@ -288,7 +288,7 @@ const permintaanBarang = {
 
             <div class="pb-actions">
                 <button type="button" class="pb-btn pb-btn-primary" id="pb-submit" onclick="permintaanBarang.submit()"><i class="fas fa-paper-plane"></i> ${ed ? 'Ajukan Kembali' : 'Kirim Permintaan'}</button>
-                <button type="button" class="pb-btn" onclick="permintaanBarang.setTab('${ed ? 'saya' : 'ringkasan'}')">Batal</button>
+                <button type="button" class="pb-btn" onclick="permintaanBarang._drafHapus();permintaanBarang.setTab('${ed ? 'saya' : 'ringkasan'}')">Batal</button>
             </div>
         </div>`;
     },
@@ -296,8 +296,16 @@ const permintaanBarang = {
     async _initForm() {
         this._initSignature('pb-sig-pemohon', '_sigP');
         this._itemSeq = 0;
+        const draf = this.editing ? null : this._drafBaca();
         if (this.editing && this.editing.items.length) this.editing.items.forEach(it => this.addItem(it));
+        else if (draf && draf.items.length) {
+            draf.items.forEach(it => this.addItem(it));
+            const set = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+            set('pb-keperluan', draf.keperluan); set('pb-subBidang', draf.subBidang); set('pb-wilayah', draf.wilayah);
+            toast.info('Draf permintaan yang belum terkirim dipulihkan. Foto barang dan tanda tangan perlu diisi ulang.');
+        }
         else this.addItem();
+        this._drafPasang();
         if (!this.katalog.length) {
             try {
                 const r = await api.getKatalogBarangPermintaan();
@@ -306,6 +314,61 @@ const permintaanBarang = {
         }
         const dl = document.getElementById('pb-katalog');
         if (dl) dl.innerHTML = this.katalog.map(k => `<option value="${this._e(k.nama)}">`).join('');
+    },
+
+    // ── Draf otomatis ──────────────────────────────────────
+    // Isian form disimpan ke perangkat setiap kali berubah, supaya tidak hilang kalau sesi login berakhir
+    // (tidak aktif >30 menit, login di perangkat lain) atau halaman ter-reload. Foto & tanda tangan tidak
+    // disimpan (ukurannya besar). Draf dihapus setelah permintaan terkirim atau tombol Batal ditekan.
+    DRAF_TTL_MS: 7 * 24 * 3600 * 1000,
+    _drafKey() {
+        const u = window.auth && auth.currentUser;
+        return u ? 'pbDraf_' + (u.employeeId || u.id) : '';
+    },
+    _drafKumpul() {
+        const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+        const items = [];
+        document.querySelectorAll('#pb-items .pb-item').forEach(el => {
+            items.push({
+                nama: el.querySelector('.pb-i-nama').value, jumlah: el.querySelector('.pb-i-jumlah').value,
+                satuan: el.querySelector('.pb-i-satuan').value, spesifikasi: el.querySelector('.pb-i-spek').value,
+                keterangan: el.querySelector('.pb-i-ket').value
+            });
+        });
+        const adaIsi = !!val('pb-keperluan') || items.some(i => i.nama || i.jumlah || i.satuan || i.spesifikasi || i.keterangan);
+        return adaIsi ? { at: Date.now(), keperluan: val('pb-keperluan'), subBidang: val('pb-subBidang'), wilayah: val('pb-wilayah'), items } : null;
+    },
+    _drafSimpan() {
+        clearTimeout(this._drafTimer);
+        const key = this._drafKey();
+        if (!key || this.editing || this.tab !== 'baru' || !document.getElementById('pb-items')) return;
+        const d = this._drafKumpul();
+        if (d) storage.set(key, d); else storage.remove(key);
+    },
+    _drafJadwal() {
+        clearTimeout(this._drafTimer);
+        this._drafTimer = setTimeout(() => this._drafSimpan(), 600);
+    },
+    _drafBaca() {
+        const key = this._drafKey();
+        const d = key ? storage.get(key) : null;
+        if (!d || !Array.isArray(d.items) || (Date.now() - (d.at || 0)) > this.DRAF_TTL_MS) { if (key && d) storage.remove(key); return null; }
+        return d;
+    },
+    _drafHapus() {
+        clearTimeout(this._drafTimer);
+        const key = this._drafKey();
+        if (key) storage.remove(key);
+    },
+    _drafPasang() {
+        const root = this._root();
+        if (root && !this.editing) { root.oninput = () => this._drafJadwal(); root.onchange = () => this._drafJadwal(); }
+        if (!this._drafBound) {
+            this._drafBound = true;
+            // Simpan SEGERA saat halaman disembunyikan/ditutup (pesan sesi berakhir baru muncul sesudahnya).
+            document.addEventListener('visibilitychange', () => { if (document.hidden) this._drafSimpan(); });
+            window.addEventListener('pagehide', () => this._drafSimpan());
+        }
     },
 
     addItem(pre) {
@@ -345,6 +408,7 @@ const permintaanBarang = {
             if (fotoLama.length) { div._fotos = fotoLama.map(x => ({ id: x })); this._renderFotoPrev(id); }
         }
         this._renumber();
+        if (this._drafBound) this._drafJadwal();
     },
 
     // ── Foto barang (maks 1 MB - kalau lebih besar otomatis dikompres) ──
@@ -464,6 +528,7 @@ const permintaanBarang = {
         if (box.children.length <= 1) { toast.warning('Minimal 1 barang.'); return; }
         el.remove();
         this._renumber();
+        this._drafJadwal();
     },
 
     _renumber() {
@@ -628,6 +693,7 @@ const permintaanBarang = {
                 : await api.buatPermintaanBarang(payload);
             if (!res || !res.success) throw new Error((res && res.error) || 'Gagal mengirim permintaan');
             toast.success(res.message || 'Permintaan berhasil dibuat.');
+            this._drafHapus();
             this.editing = null;
             this.katalog = [];
             this.tab = 'saya';
