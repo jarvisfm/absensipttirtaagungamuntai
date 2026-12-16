@@ -2006,7 +2006,7 @@ window.tukarJadwalPrompt = {
     keJadwalJaga() {
         this.tutup();
         if (window.formModal && formModal.close) { try { formModal.close('izin', true); formModal.close('cuti', true); } catch (e) { /* abaikan */ } }
-        router.navigate('jadwal-jaga-operator');
+        router.navigate('tukar-jadwal');
     }
 };
 
