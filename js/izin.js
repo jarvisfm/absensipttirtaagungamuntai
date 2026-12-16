@@ -901,7 +901,12 @@ const izin = {
                 // diatur Admin) diabaikan dan tetap muncul toast "berhasil dikirim"
                 // padahal data tidak tersimpan. Tampilkan alasan sebenarnya & jangan
                 // reset form supaya isian user tidak hilang.
-                toast.error(result.error || 'Gagal mengirim pengajuan izin.');
+                if (result.code === 'perlu_tukar_jadwal') {
+                    // Operator/TRD: wajib Tukar Jadwal Harian (disetujui) dulu. Pesannya panjang, tampilkan lebih lama.
+                    toast.show(result.error, 'warning', 'Tukar Jadwal Harian Dulu', 12000);
+                } else {
+                    toast.error(result.error || 'Gagal mengirim pengajuan izin.');
+                }
                 return;
             }
         } catch (error) {
