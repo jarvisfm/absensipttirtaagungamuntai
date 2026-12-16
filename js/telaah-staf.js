@@ -79,6 +79,7 @@ const telaahStaf = {
             if (!l || !l.success) throw new Error((l && l.error) || 'Gagal memuat daftar telaahan');
             this.ctx = c.data;
             this.list = l.data;
+            if (window.notifications && notifications.refreshTelaahStaf) notifications.refreshTelaahStaf(l.data);
         } catch (e) {
             this.error = e.message || 'Gagal memuat data';
         }
@@ -92,7 +93,7 @@ const telaahStaf = {
     async _muatList() {
         try {
             const l = await api.getTelaahList();
-            if (l && l.success) this.list = l.data;
+            if (l && l.success) { this.list = l.data; if (window.notifications && notifications.refreshTelaahStaf) notifications.refreshTelaahStaf(l.data); }
         } catch (e) { /* abaikan */ }
     },
 
@@ -579,6 +580,7 @@ const telaahStaf = {
                 if (JSON.stringify(l.data) !== JSON.stringify(this.list)) {
                     this.list = l.data;
                     this.render();
+                    if (window.notifications && notifications.refreshTelaahStaf) notifications.refreshTelaahStaf(l.data);
                 }
             }
         } catch (e) { /* diam-diam: coba lagi di putaran berikutnya */ }
