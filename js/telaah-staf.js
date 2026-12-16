@@ -630,7 +630,7 @@ const telaahStaf = {
                 ${sukses}
                 <div class="tl-alert"><i class="fas fa-circle-info"></i> Disposisi berjalan berurutan. Tiap pejabat menyetujui dan memberi paraf dari akunnya sendiri. Langkah yang belum punya akun dilewati otomatis.</div>
                 ${langkah}
-                ${d.ditolak ? '<div class="tl-alert tl-alert-err"><i class="fas fa-circle-xmark"></i> Disposisi ditolak. Perbaiki telaahan bila perlu, lalu ajukan ulang untuk memulai dari langkah pertama.</div>' : ''}
+                ${d.ditolak ? '<div class="tl-alert tl-alert-err"><i class="fas fa-circle-xmark"></i> Disposisi ditolak. Perbaiki telaahan bila perlu, lalu ajukan ulang; proses dilanjutkan dari pejabat yang menolak.</div>' : ''}
             </div>
             <div class="tl-modal-foot"><button class="tl-btn" onclick="telaahStaf._closeModal()">Tutup</button>${aksi}</div></div>`, opts && opts.keep ? { keep: true } : undefined);
     },
@@ -651,7 +651,7 @@ const telaahStaf = {
 
     async ajukan() {
         const d = this._disp;
-        if (d.ditolak && !await this._confirm({ judul: 'Ajukan Ulang', pesan: 'Ajukan ulang disposisi dari langkah pertama? Paraf lama akan dihapus.', ok: 'Ya, Ajukan', icon: 'fa-rotate' })) return;
+        if (d.ditolak && !await this._confirm({ judul: 'Ajukan Ulang', pesan: 'Ajukan ulang disposisi? Proses dilanjutkan dari pejabat yang menolak, persetujuan sebelumnya tetap berlaku.', ok: 'Ya, Ajukan', icon: 'fa-rotate' })) return;
         const id = d.telaah.id;
         if (this._ajukanBusy) return;
         this._ajukanBusy = true;
