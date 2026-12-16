@@ -353,27 +353,10 @@ const notifications = {
         const izinData = izinRes.success ? izinRes.data : [];
         const leaveData = leaveRes.success ? leaveRes.data : [];
 
-        izinData.filter(i => i.status === 'approved' || i.status === 'rejected').forEach(i => {
-            this.items.push({
-                icon: i.status === 'approved' ? 'fa-check-circle' : 'fa-times-circle',
-                color: i.status === 'approved' ? '#10B981' : '#EF4444',
-                title: `Pengajuan ${i.typeLabel || 'Izin'} ${i.status === 'approved' ? 'disetujui' : 'ditolak'}`,
-                desc: i.date || '',
-                time: i.appliedAt || i.date,
-                link: 'izin'
-            });
-        });
-
-        leaveData.filter(l => l.status === 'approved' || l.status === 'rejected').forEach(l => {
-            this.items.push({
-                icon: l.status === 'approved' ? 'fa-check-circle' : 'fa-times-circle',
-                color: l.status === 'approved' ? '#10B981' : '#EF4444',
-                title: `Pengajuan Cuti ${l.status === 'approved' ? 'disetujui' : 'ditolak'}`,
-                desc: `${l.startDate || ''} - ${l.endDate || ''}`,
-                time: l.appliedAt || l.startDate,
-                link: 'cuti'
-            });
-        });
+        // Perkembangan pengajuan milik sendiri (Izin Sakit / Harian / Keluar Kantor & Cuti):
+        // tiap tahap yang menyetujui, hasil akhir, dan penolakan (siapa + alasan).
+        this._tambahProgresPengajuan(izinData, 'izin');
+        this._tambahProgresPengajuan(leaveData, 'cuti');
 
         // Reminder absen berbasis jadwal sesi hari ini (dari
         // checkAttendanceAccess - sudah tahu shift & jam yang berlaku,
@@ -522,6 +505,66 @@ const notifications = {
         await this._loadPermintaanBarangNotifications(data);
         this._applyState();
         this._render();
+    },
+
+    // ---- Izin (Sakit, Harian, Keluar Kantor) & Cuti: perkembangan untuk pemohon ----
+    // Dibaca dari kolom jejak persetujuan di sheet Izin/Leaves (asmenName/asmenApprovedAt,
+    // managerName/managerApprovedAt, hrManagerName/..., directorName/..., rejectedBy/rejectedAt).
+    // Hanya kejadian 14 hari terakhir yang ditampilkan.
+    _tambahProgresPengajuan(rows, jenis) {
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const pendek = (v, n) => { v = String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+        const baru = (t) => { const d = new Date(t); return !isNaN(d.getTime()) && (Date.now() - d.getTime()) <= this._PB_HARI * 86400000; };
+        const tgl = (v) => String(v || '').substring(0, 10);
+        const roleLabel = { asmen: 'Asisten Manajer', manajer: 'Manajer', direktur: 'Direktur', admin: 'Admin' };
+
+        (rows || []).forEach(r => {
+            const label = r.typeLabel || (jenis === 'cuti' ? 'Cuti' : 'Izin');
+            const judul = jenis === 'cuti' ? `Pengajuan Cuti${r.typeLabel ? ' (' + r.typeLabel + ')' : ''}` : `Pengajuan ${label}`;
+            let rentang;
+            if (jenis === 'cuti') {
+                rentang = `${tgl(r.startDate)} - ${tgl(r.endDate)}`;
+            } else {
+                rentang = tgl(r.date) + (r.dateEnd && tgl(r.dateEnd) !== tgl(r.date) ? ' s/d ' + tgl(r.dateEnd) : '');
+                if (r.type === 'keluar_kantor' && r.jamKeluar) rentang += ` · ${r.jamKeluar}${r.jamMasuk ? '–' + r.jamMasuk : ''}`;
+            }
+            const add = (icon, color, title, extra, time) => this.items.push({
+                icon, color, title: esc(title), desc: esc(rentang + (extra ? ' — ' + extra : '')),
+                time, link: jenis === 'cuti' ? 'cuti' : 'izin', _src: 'ic'
+            });
+
+            // Tahap-tahap yang sudah menyetujui (urut waktu).
+            const tahap = [
+                { who: 'Asisten Manajer', nama: r.asmenName, at: r.asmenApprovedAt },
+                { who: 'Manajer', nama: r.managerName, at: r.managerApprovedAt },
+                { who: 'Manajer Umum & Kepegawaian', nama: r.hrManagerName, at: r.hrManagerApprovedAt },
+                { who: 'Direktur', nama: r.directorName, at: r.directorApprovedAt }
+            ].filter(t => t.at && t.nama).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+
+            // Persetujuan Direktur yang datang SETELAH Manajer sudah final hanya "peninjauan".
+            const adaKeputusanManajer = !!(r.managerApprovedAt || r.hrManagerApprovedAt) && r.status === 'approved';
+            const adalahTinjau = (t) => t.who === 'Direktur' && adaKeputusanManajer;
+            const penentu = tahap.filter(t => !adalahTinjau(t)); // tahap yang benar-benar memutuskan
+            tahap.forEach((t) => {
+                if (!baru(t.at)) return;
+                const siapa = `${t.who} (${t.nama})`;
+                const tinjau = adalahTinjau(t);
+                const terakhir = !tinjau && r.status === 'approved' && t === penentu[penentu.length - 1];
+                if (tinjau) {
+                    add('fa-eye', '#6366F1', `${judul} ditinjau oleh ${siapa}`, '', t.at);
+                } else if (terakhir) {
+                    add('fa-check-circle', '#10B981', `${judul} disetujui oleh ${siapa}`, 'disetujui sepenuhnya', t.at);
+                } else {
+                    add('fa-check-circle', '#10B981', `${judul} disetujui oleh ${siapa}`, 'menunggu persetujuan berikutnya', t.at);
+                }
+            });
+
+            if (r.status === 'rejected' && r.rejectedAt && baru(r.rejectedAt)) {
+                const peran = roleLabel[String(r.rejectedByRole || '').toLowerCase()] || '';
+                const siapa = [peran, r.rejectedBy ? `(${r.rejectedBy})` : ''].filter(Boolean).join(' ');
+                add('fa-times-circle', '#EF4444', `${judul} ditolak${siapa ? ' oleh ' + siapa : ''}`, pendek(r.rejectedNote, 80), r.rejectedAt);
+            }
+        });
     },
 
     // ---- Telaahan Staf (Lembar Disposisi) ----
