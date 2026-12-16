@@ -180,13 +180,13 @@
 .pb-foto-view img { display: block; max-width: 94vw; max-height: 86vh; border-radius: 12px; background: #fff; }
 .pb-foto-close { position: absolute; top: -12px; right: -12px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; color: #111; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
 @media print { .pb-foto-ov, .pb-foto-link { display: none !important; } }
-.pb-riwayat-filters { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; }
-.pb-riwayat-filters .pb-riwayat-filter { margin: 0; flex: 1 1 240px; min-width: 0; }
+.pb-riwayat-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0 0 8px; }
+.pb-riwayat-filters .pb-riwayat-filter { margin: 0; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.pb-riwayat-filters .pb-riwayat-filter select { width: 100%; max-width: none; }
 .pb-riwayat-filter { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .78rem; font-weight: 600; color: #92400E; }
 .pb-riwayat-filter select { flex: 1; max-width: 260px; padding: 5px 8px; border: 1px solid #FCD34D; border-radius: 8px; background: #fff; font: inherit; font-weight: 500; color: #333; }
 @media (max-width: 600px) {
-    .pb-riwayat-filters { flex-direction: column; gap: 8px; }
-    .pb-riwayat-filters .pb-riwayat-filter { flex: none; width: 100%; }
+    .pb-riwayat-filters { grid-template-columns: 1fr; }
     .pb-riwayat-filter { flex-direction: column; align-items: stretch; gap: 4px; }
     .pb-riwayat-filter select { max-width: none; width: 100%; padding: 9px 10px; font-size: .9rem; }
 }
