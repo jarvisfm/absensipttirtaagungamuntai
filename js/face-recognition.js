@@ -865,14 +865,14 @@ const faceRecognition = {
                     // buat _trackBlink(). Begitu livenessDetected true, tidak
                     // perlu landmark lagi (lebih ringan), cukup cek wajah
                     // masih ada di frame sampai foto diambil.
-                    const result = await faceapi
+                    const result = await this._race(faceapi
                         .detectSingleFace(this.video, new faceapi.TinyFaceDetectorOptions({ inputSize: this.FACE_DETECT_INPUT_SIZE, scoreThreshold: this.FACE_DETECT_SCORE_THRESHOLD }))
-                        .withFaceLandmarks(true); // true = pakai model landmark "tiny" (ringan) - lihat _loadFaceModels
+                        .withFaceLandmarks(true), 6000, null); // true = pakai model landmark "tiny" (ringan) - lihat _loadFaceModels
                     detected = !!result;
                     landmarks = result ? result.landmarks : null;
                 } else {
-                    const result = await faceapi
-                        .detectSingleFace(this.video, new faceapi.TinyFaceDetectorOptions({ inputSize: this.FACE_DETECT_INPUT_SIZE, scoreThreshold: this.FACE_DETECT_SCORE_THRESHOLD }));
+                    const result = await this._race(faceapi
+                        .detectSingleFace(this.video, new faceapi.TinyFaceDetectorOptions({ inputSize: this.FACE_DETECT_INPUT_SIZE, scoreThreshold: this.FACE_DETECT_SCORE_THRESHOLD })), 6000, null);
                     detected = !!result;
                 }
             } catch (e) {
@@ -1048,6 +1048,13 @@ const faceRecognition = {
             // Landmark gagal dihitung di frame ini - lewati, dicoba lagi di
             // tick berikutnya (150ms kemudian).
         }
+    },
+
+    // [PERBAIKAN 2026-12-16] Batasi waktu tunggu proses AI yang bisa menggantung di HP lambat
+    // (mis. WebGL/CPU kehabisan sumber daya): kalau melewati `ms`, hasilnya dianggap `fallback`
+    // supaya loop deteksi/pengambilan foto tidak membeku selamanya dengan tampilan hijau.
+    _race(promise, ms, fallback) {
+        return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(fallback), ms))]);
     },
 
     // Jarak Euclidean 2D antar 2 titik landmark {x,y}.
@@ -1973,8 +1980,14 @@ const faceRecognition = {
         // 150ms sebelum this.photoCaptured sempat di-set true) bisa
         // memicu confirmAttendance() 2x - absen tercatat dobel di
         // database DAN notifikasi sukses juga muncul dobel.
-        if (this._captureInFlight) return;
+        // [PERBAIKAN 2026-12-16] Penjaga anti-macet: kalau proses sebelumnya menggantung
+        // (jaringan lambat/model gagal diunduh) lebih dari 35 detik, anggap gagal & izinkan
+        // percobaan ulang - sebelumnya flag ini bisa tersangkut selamanya dan auto-capture
+        // diam-diam tidak pernah jalan lagi (layar hijau semua tapi tidak absen).
+        if (this._captureInFlight && (Date.now() - (this._captureInFlightAt || 0)) < 35000) return;
         this._captureInFlight = true;
+        this._captureInFlightAt = Date.now();
+        const _capId = this._captureInFlightAt;
 
         // Sekarang cuma ada 1 tombol ("Absen Sekarang") yang sekaligus ambil
         // foto & submit absensi - jadi lokasi WAJIB divalidasi duluan di sini,
@@ -2037,6 +2050,7 @@ const faceRecognition = {
         // Kalau tidak ada wajah di foto ini, absen DIBATALKAN dan user harus
         // mengulang - tidak ada lagi "verifikasi" palsu yang selalu sukses.
         (async () => {
+          try {
             let faceOk = true;
 
             // Dulu cuma dicek kalau toggle Face Recognition ON. Sekarang tetap
@@ -2050,10 +2064,12 @@ const faceRecognition = {
             faceOk = this.faceDetected; // fallback kalau model gagal load (lihat _loadFaceModels)
             if (this.modelsLoaded && typeof faceapi !== 'undefined') {
                 try {
-                    const result = await faceapi.detectSingleFace(
+                    // Kalau deteksi final menggantung >8 detik (HP lambat), pakai hasil
+                    // deteksi live terakhir (this.faceDetected) - jangan membeku.
+                    const result = await this._race(faceapi.detectSingleFace(
                         this.canvas,
                         new faceapi.TinyFaceDetectorOptions({ inputSize: this.FACE_DETECT_INPUT_SIZE, scoreThreshold: this.FACE_DETECT_SCORE_THRESHOLD })
-                    );
+                    ), 8000, this.faceDetected ? {} : null);
                     faceOk = !!result;
                 } catch (e) {
                     faceOk = this.faceDetected;
@@ -2100,7 +2116,13 @@ const faceRecognition = {
             const _demoUser = auth.getCurrentUser();
             const _isDemo = !!(_demoUser && String(_demoUser.username || '').trim().toLowerCase() === 'demo');
             if (!_isDemo && this.faceRecognitionEnabled) {
-                const identity = await this._verifyFaceIdentity();
+                // Dibatasi 25 detik: kalau unduhan model/foto profil menggantung (sinyal lemah),
+                // dianggap belum terverifikasi lalu otomatis dicoba lagi (hasil unduhan tetap
+                // tersimpan di cache, jadi percobaan berikutnya jauh lebih cepat).
+                const identity = await Promise.race([
+                    this._verifyFaceIdentity(),
+                    new Promise(resolve => setTimeout(() => resolve({ matched: false, checked: false, distance: null, timeout: true }), 25000))
+                ]);
 
                 if (!identity.checked || !identity.matched) {
                     // Wajah tidak cocok DENGAN foto profil, atau gagal
@@ -2125,7 +2147,9 @@ const faceRecognition = {
                         this._mismatchToastShown = true;
                         toast.error(identity.checked
                             ? 'Wajah tidak cocok dengan foto profil Anda. Absen ditolak, silakan coba lagi.'
-                            : 'Wajah tidak dapat diverifikasi (foto profil bermasalah). Silakan coba lagi atau perbarui foto profil Anda.');
+                            : (identity.timeout
+                                ? 'Verifikasi wajah terlalu lama (koneksi lambat). Mencoba lagi otomatis, tetap hadap kamera.'
+                                : 'Wajah tidak dapat diverifikasi (foto profil bermasalah). Silakan coba lagi atau perbarui foto profil Anda.'));
                     }
                     setTimeout(() => {
                         this._faceMismatchRetrying = false;
@@ -2200,6 +2224,19 @@ const faceRecognition = {
             // tombol konfirmasi terpisah lagi (dulu ada 2 tombol, sekarang
             // digabung jadi 1 aksi).
             this.confirmAttendance();
+          } catch (err) {
+            // [PERBAIKAN 2026-12-16] Error tak terduga di tengah proses tidak lagi membuat layar
+            // macet diam-diam: kembalikan ke tahap deteksi, beri tahu user, dan coba lagi otomatis.
+            console.error('capturePhoto gagal:', err);
+            if (scanningLine) scanningLine.style.display = 'none';
+            if (!this.photoCaptured) {
+                this._setVerifyProgress('detect');
+                this._autoCaptureNextAllowedAt = Date.now() + 3000;
+                toast.error('Verifikasi wajah gagal diproses. Mencoba lagi otomatis, tetap hadap kamera.');
+            }
+          } finally {
+            if (this._captureInFlightAt === _capId) this._captureInFlight = false;
+          }
         })();
     },
 
