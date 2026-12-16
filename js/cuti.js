@@ -582,6 +582,10 @@ const cuti = {
                 // saat submit - lihat _hitungSisaCutiTahunan() di Leave.gs.
                 toast.success('Pengajuan cuti berhasil dikirim!');
                 if (window.formModal) formModal.close('cuti', true); // tutup modal form, tampilkan riwayat
+            } else if (result.code === 'perlu_tukar_jadwal') {
+                // Operator/SATPAM/TRD: wajib Tukar Jadwal Harian (disetujui) dulu - isian form dibiarkan.
+                tukarJadwalPrompt.tampil(result.error);
+                return;
             } else {
                 toast.error(result.error || 'Gagal mengajukan cuti');
             }
