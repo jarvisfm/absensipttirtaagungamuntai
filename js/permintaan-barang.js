@@ -573,14 +573,26 @@ const permintaanBarang = {
         return (String(r.unit || '').split(' / ')[0] || '').trim();
     },
 
-    // Bagian bawaan filter = bagian akun yang sedang membuka (kalau ada riwayatnya), selain itu semua.
+    // Bagian bawaan filter = bagian akun yang sedang membuka (cocok walau penulisannya beda,
+    // mis. "Umum & Kepegawaian" = "UMUM DAN KEPEGAWAIAN"); kalau tidak ada yang cocok -> semua.
     _bagianDefault(all) {
         const me = (this.ctx && this.ctx.me) || {};
-        const n = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const mine = n(me.bagian);
-        if (!mine) return '';
+        const kunci = v => String(v || '').toLowerCase().replace(/&/g, ' dan ').replace(/[^a-z0-9\s]/g, ' ')
+            .split(/\s+/).filter(t => t && t !== 'dan' && t !== 'bagian' && t !== 'manajer' && t !== 'asmen');
         const opts = Array.from(new Set(all.map(r => this._bagianOf(r)).filter(Boolean)));
-        return opts.filter(o => n(o) === mine)[0] || opts.filter(o => n(o).indexOf(mine) !== -1 || mine.indexOf(n(o)) !== -1)[0] || '';
+        const skor = (a, b) => {
+            const ka = kunci(a), kb = kunci(b);
+            if (!ka.length || !kb.length) return 0;
+            if (ka.join('') === kb.join('')) return 100;
+            return ka.filter(t => kb.indexOf(t) !== -1).length / Math.max(ka.length, kb.length);
+        };
+        for (const sumber of [me.bagian, me.jabatan]) {
+            if (!sumber) continue;
+            let best = '', bs = 0;
+            opts.forEach(o => { const sc = skor(sumber, o); if (sc > bs) { bs = sc; best = o; } });
+            if (bs >= 0.5) return best;
+        }
+        return '';
     },
 
     // Filter Bagian + Unit Wilayah. st = { bag, wil } (bag undefined = belum dipilih -> bawaan).
