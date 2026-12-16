@@ -3854,6 +3854,30 @@
     </div>
 
 
+    <!-- Peringatan Operator/SATPAM/TRD: harus Tukar Jadwal Harian dulu sebelum Izin Harian, Izin Keluar Kantor & Cuti
+         (pesan dari server: js/izin.js > tukarJadwalPrompt). Gaya sama dengan modal "Password Anda Masih Default". -->
+    <div class="modal-overlay" id="modal-tukar-jadwal-required" style="display:none;">
+        <div class="modal-container" style="max-width:380px;">
+            <div style="padding:2rem 1.5rem 1.5rem; text-align:center;">
+                <div style="width:72px;height:72px;border-radius:50%;background:rgba(245,158,11,0.12);display:flex;align-items:center;justify-content:center;margin:0 auto 1.25rem;">
+                    <i class="fas fa-right-left" style="font-size:1.8rem;color:#D97706;"></i>
+                </div>
+                <h3 style="font-size:1.15rem;font-weight:700;margin-bottom:0.4rem;color:var(--text-primary);">Tukar Jadwal Harian Dulu</h3>
+                <p id="tjp-pesan" style="color:var(--text-muted);font-size:0.9rem;margin-bottom:1.75rem;max-height:40vh;overflow-y:auto;"></p>
+                <div style="display:flex;gap:0.75rem;">
+                    <button type="button" onclick="tukarJadwalPrompt.tutup()"
+                        style="flex:1;padding:0.75rem;border-radius:8px;border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--text-primary);font-weight:600;cursor:pointer;">
+                        Nanti Saja
+                    </button>
+                    <button type="button" onclick="tukarJadwalPrompt.keJadwalJaga()"
+                        style="flex:1;padding:0.75rem;border-radius:8px;border:none;background:var(--color-primary-gradient);color:#fff;font-weight:600;cursor:pointer;">
+                        <i class="fas fa-calendar-days"></i> Ke Jadwal Jaga
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal konfirmasi password sebelum aktifkan sidik jari lewat menu
          Edit Profil > Akun (toggle "Login Sidik Jari"). -->
     <div class="modal-overlay" id="modal-biometric-confirm-password" style="display:none;">
