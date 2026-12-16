@@ -567,55 +567,86 @@ const permintaanBarang = {
         return (p[p.length - 1] || '').trim();
     },
 
-    // Isi kotak riwayat di form + filter Unit Wilayah (pilihan tersimpan per barang).
+    // Bagian sebuah baris riwayat: field `bagian` dari server, atau segmen pertama "Bagian / Sub / Wilayah".
+    _bagianOf(r) {
+        if (r.bagian) return String(r.bagian).trim();
+        return (String(r.unit || '').split(' / ')[0] || '').trim();
+    },
+
+    // Bagian bawaan filter = bagian akun yang sedang membuka (kalau ada riwayatnya), selain itu semua.
+    _bagianDefault(all) {
+        const me = (this.ctx && this.ctx.me) || {};
+        const n = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const mine = n(me.bagian);
+        if (!mine) return '';
+        const opts = Array.from(new Set(all.map(r => this._bagianOf(r)).filter(Boolean)));
+        return opts.filter(o => n(o) === mine)[0] || opts.filter(o => n(o).indexOf(mine) !== -1 || mine.indexOf(n(o)) !== -1)[0] || '';
+    },
+
+    // Filter Bagian + Unit Wilayah. st = { bag, wil } (bag undefined = belum dipilih -> bawaan).
+    // Mengembalikan { rows, filter, bag, wil }.
+    _rwFilter(all, st, fn) {
+        if (st.bag === undefined) {
+            const d = this._bagianDefault(all);
+            st.bag = d && all.some(r => this._bagianOf(r) === d) ? d : '';
+        }
+        const uniq = a => Array.from(new Set(a.filter(Boolean))).sort();
+        const bagian = uniq(all.map(r => this._bagianOf(r)));
+        if (st.bag && bagian.indexOf(st.bag) === -1) st.bag = '';
+        const byBag = st.bag ? all.filter(r => this._bagianOf(r) === st.bag) : all;
+        const wilayah = uniq(byBag.map(r => this._wilayahOf(r)));
+        if (st.wil && wilayah.indexOf(st.wil) === -1) st.wil = '';
+        const rows = st.wil ? byBag.filter(r => this._wilayahOf(r) === st.wil) : byBag;
+        const opt = (list, sel, semua) => `<option value="">${semua}</option>` +
+            list.map(w => `<option value="${this._e(w)}"${w === sel ? ' selected' : ''}>${this._e(w)}</option>`).join('');
+        const filter = (bagian.length > 1 || wilayah.length > 1) ? `<div class="pb-riwayat-filters">
+            <label class="pb-riwayat-filter">Bagian
+                <select onchange="permintaanBarang.${fn}'bag', this.value)">${opt(bagian, st.bag, 'Semua bagian')}</select></label>
+            <label class="pb-riwayat-filter">Unit Wilayah
+                <select onchange="permintaanBarang.${fn}'wil', this.value)">${opt(wilayah, st.wil, 'Semua wilayah')}</select></label>
+        </div>` : '';
+        return { rows, filter };
+    },
+
+    // Isi kotak riwayat di form + filter Bagian & Unit Wilayah (pilihan tersimpan per barang).
     _renderRiwayatForm(id) {
         const hint = document.getElementById('pb-hint-' + id);
         if (!hint) return;
         const all = (this._rwRows && this._rwRows[id]) || [];
-        const wilayah = Array.from(new Set(all.map(r => this._wilayahOf(r)).filter(Boolean))).sort();
-        let sel = (this._rwSel && this._rwSel[id]) || '';
-        if (sel && wilayah.indexOf(sel) === -1) sel = '';
-        if (this._rwSel) this._rwSel[id] = sel;
-        const rows = (sel ? all.filter(r => this._wilayahOf(r) === sel) : all).slice(0, 30);
-        const filter = wilayah.length > 1 ? `<label class="pb-riwayat-filter">Unit Wilayah
-            <select onchange="permintaanBarang.filterRiwayat(${id}, this.value)">
-                <option value="">Semua wilayah</option>
-                ${wilayah.map(w => `<option value="${this._e(w)}"${w === sel ? ' selected' : ''}>${this._e(w)}</option>`).join('')}
-            </select></label>` : '';
+        this._rwSel = this._rwSel || {};
+        const st = this._rwSel[id] = (this._rwSel[id] && typeof this._rwSel[id] === 'object') ? this._rwSel[id] : {};
+        const { rows, filter } = this._rwFilter(all, st, 'filterRiwayat(' + id + ',');
+        const judul = 'Riwayat permintaan barang ini sebelumnya:';
         hint.innerHTML = all.length
-            ? (this._riwayatBox(rows, 'Riwayat permintaan barang ini sebelumnya:', filter)
-                || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> Riwayat permintaan barang ini sebelumnya:</div>${filter}<div class="pb-muted" style="font-size:.8rem;">Tidak ada riwayat untuk wilayah ini.</div></div>`)
+            ? (this._riwayatBox(rows.slice(0, 30), judul, filter)
+                || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${judul}</div>${filter}<div class="pb-muted" style="font-size:.8rem;">Tidak ada riwayat untuk pilihan ini.</div></div>`)
             : '';
     },
 
-    // Riwayat di modal approval (Asmen / Manajer / Direktur) + filter Unit Wilayah.
+    // Riwayat di modal approval (Asmen / Manajer / Direktur) + filter Bagian & Unit Wilayah.
     _riwayatDetailHtml(p) {
         const all = (p.riwayat || []).map(r => ({ ...r }));
         if (!all.length) return '';
-        const wilayah = Array.from(new Set(all.map(r => this._wilayahOf(r)).filter(Boolean))).sort();
-        let sel = this._rwDetailSel || '';
-        if (sel && wilayah.indexOf(sel) === -1) sel = '';
-        this._rwDetailSel = sel;
-        const rows = sel ? all.filter(r => this._wilayahOf(r) === sel) : all;
-        const filter = wilayah.length > 1 ? `<label class="pb-riwayat-filter">Unit Wilayah
-            <select onchange="permintaanBarang.filterRiwayatDetail(this.value)">
-                <option value="">Semua wilayah</option>
-                ${wilayah.map(w => `<option value="${this._e(w)}"${w === sel ? ' selected' : ''}>${this._e(w)}</option>`).join('')}
-            </select></label>` : '';
+        this._rwDetailSel = (this._rwDetailSel && typeof this._rwDetailSel === 'object') ? this._rwDetailSel : {};
+        const { rows, filter } = this._rwFilter(all, this._rwDetailSel, 'filterRiwayatDetail(');
         const judul = 'Riwayat permintaan barang serupa sebelumnya:';
         return this._riwayatBox(rows, judul, filter)
-            || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${judul}</div>${filter}<div style="font-size:.8rem;">Tidak ada riwayat untuk wilayah ini.</div></div>`;
+            || `<div class="pb-riwayat"><div class="pb-riwayat-h"><i class="fas fa-triangle-exclamation"></i> ${judul}</div>${filter}<div style="font-size:.8rem;">Tidak ada riwayat untuk pilihan ini.</div></div>`;
     },
 
-    filterRiwayatDetail(wilayah) {
-        this._rwDetailSel = wilayah || '';
+    filterRiwayatDetail(jenis, nilai) {
+        const st = this._rwDetailSel = this._rwDetailSel || {};
+        st[jenis] = nilai || '';
+        if (jenis === 'bag') st.wil = '';
         const box = document.getElementById('pb-rw-detail');
         if (box && this.detail) box.innerHTML = this._riwayatDetailHtml(this.detail);
     },
 
-    filterRiwayat(id, wilayah) {
+    filterRiwayat(id, jenis, nilai) {
         this._rwSel = this._rwSel || {};
-        this._rwSel[id] = wilayah || '';
+        const st = this._rwSel[id] = (this._rwSel[id] && typeof this._rwSel[id] === 'object') ? this._rwSel[id] : {};
+        st[jenis] = nilai || '';
+        if (jenis === 'bag') st.wil = '';
         this._renderRiwayatForm(id);
     },
 
