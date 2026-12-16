@@ -173,6 +173,8 @@ const notifications = {
             // Permintaan Barang: perlu persetujuan (approver) + hasil persetujuan/penolakan (pemohon).
             // Admin murni hanya merekap, jadi tidak dapat notifikasi ini.
             if (!(auth.isAdmin && auth.isAdmin())) await this._loadPermintaanBarangNotifications();
+            // Disposisi Telaahan Staf: giliran pejabat (approver) + hasil disposisi (pembuat telaahan).
+            if (!(auth.isAdmin && auth.isAdmin())) await this._loadTelaahStafNotifications();
         } catch (e) {
             console.error('Gagal memuat notifikasi:', e);
         }
@@ -518,6 +520,78 @@ const notifications = {
     async refreshPermintaanBarang(data) {
         if (!window.auth || (auth.isAdmin && auth.isAdmin()) || !data) return;
         await this._loadPermintaanBarangNotifications(data);
+        this._applyState();
+        this._render();
+    },
+
+    // ---- Telaahan Staf (Lembar Disposisi) ----
+    async _loadTelaahStafNotifications(data) {
+        try {
+            if (!data) {
+                const res = await api.getTelaahList();
+                if (!res || !res.success) return;
+                data = res.data;
+            }
+            this.items = this.items.filter(i => i._src !== 'ts');
+            this._tambahItemTelaahStaf(data || {});
+            this._sortByTime();
+        } catch (e) {
+            console.error('Gagal memuat notifikasi Telaahan Staf:', e);
+        }
+    },
+
+    _tambahItemTelaahStaf(data) {
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const pendek = (v, n) => { v = String(v || '').trim(); return v.length > n ? v.slice(0, n - 1) + '…' : v; };
+        const iso = (t) => { // tanggal langkah berformat dd/MM/yyyy
+            const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 12).toISOString() : '';
+        };
+        const baru = (isoStr) => !!isoStr && (Date.now() - new Date(isoStr).getTime()) <= this._PB_HARI * 86400000;
+        const add = (o) => this.items.push(Object.assign({ link: 'telaah-staf', _src: 'ts' }, o));
+
+        // (1) Pejabat disposisi: telaahan yang sedang menunggu keputusan saya.
+        (data.masuk || []).filter(m => m.status === 'Menunggu').forEach(m => add({
+            icon: 'fa-file-signature', color: '#F59E0B',
+            title: 'Disposisi Telaahan menunggu keputusan Anda',
+            desc: esc(`${m.nomor || ''}${m.perihal ? ' — ' + pendek(m.perihal, 60) : ''}`),
+            time: m.diubah || ''
+        }));
+
+        // (2) Pembuat telaahan: hasil disposisi atas telaahan miliknya.
+        (data.saya || []).forEach(r => {
+            const dp = r.dp || {};
+            if (!dp.diajukan) return;
+            const nomor = r.nomor || '';
+            if (Array.isArray(dp.langkah)) {
+                let terakhirSetuju = '';
+                dp.langkah.forEach(st => {
+                    const waktu = iso(st.tanggal);
+                    const siapa = [st.jabatan, st.nama ? `(${st.nama})` : ''].filter(Boolean).join(' ');
+                    if (st.status === 'Disetujui') {
+                        terakhirSetuju = waktu || terakhirSetuju;
+                        if (!baru(waktu)) return;
+                        add({ icon: 'fa-check-circle', color: '#10B981', title: esc(`Disposisi Telaahan disetujui oleh ${siapa}`), desc: esc(nomor), time: waktu });
+                    } else if (st.status === 'Ditolak' && dp.ditolak && baru(waktu)) {
+                        add({ icon: 'fa-times-circle', color: '#EF4444', title: esc(`Disposisi Telaahan ditolak oleh ${siapa}`), desc: esc(`${nomor}${st.catatan ? ' — ' + pendek(st.catatan, 80) : ''}`), time: waktu });
+                    }
+                });
+                if (dp.selesai && baru(terakhirSetuju)) {
+                    add({ icon: 'fa-check-circle', color: '#10B981', title: 'Disposisi Telaahan disetujui sepenuhnya', desc: esc(`${nomor} — lembar disposisi siap dicetak`), time: terakhirSetuju });
+                }
+            } else {
+                // Backend lama (tanpa rincian langkah): cukup hasil akhirnya.
+                if (!baru(r.updatedAt)) return;
+                if (dp.ditolak) add({ icon: 'fa-times-circle', color: '#EF4444', title: 'Disposisi Telaahan ditolak', desc: esc(nomor), time: r.updatedAt });
+                else if (dp.selesai) add({ icon: 'fa-check-circle', color: '#10B981', title: 'Disposisi Telaahan disetujui sepenuhnya', desc: esc(nomor), time: r.updatedAt });
+            }
+        });
+    },
+
+    // Dipanggil dari halaman Telaahan Staf tiap daftarnya dimuat ulang (data yang sama, tanpa request tambahan).
+    async refreshTelaahStaf(data) {
+        if (!window.auth || (auth.isAdmin && auth.isAdmin()) || !data) return;
+        await this._loadTelaahStafNotifications(data);
         this._applyState();
         this._render();
     },
