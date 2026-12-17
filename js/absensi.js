@@ -1788,6 +1788,13 @@ const absensi = {
         return hh * 60 + mm;
     },
 
+    // [PERBAIKAN 2026-12-17] Pulang sesi lintas tengah malam (mis. Malam): jam buka dihitung backend dari
+    // Masuk yang sebenarnya (accessInfo.pulangBukaAt, epoch ms). true = Pulang BELUM boleh.
+    _pulangTerkunciWaktu() {
+        const t = this.accessInfo && Number(this.accessInfo.pulangBukaAt);
+        return !!t && dateTime.now().getTime() < t;
+    },
+
     // Sesi antara dianggap lewat bila sesi BERIKUTNYA sudah buka melebihi toleransi.
     // Samakan dengan _TOLERANSI_SESI_MENIT di Attendance.gs.
     _isSessionExpired(field) {
@@ -2147,6 +2154,10 @@ const absensi = {
         const sesi = this._getSessions().find(s => s.field === 'clockOut');
         if (sesi && !this._isSessionOpen(sesi.opensAt)) {
             toast.warning(`Absen pulang baru dibuka pukul ${sesi.opensAt}`);
+            return;
+        }
+        if (this._pulangTerkunciWaktu()) {
+            toast.warning(`Absen pulang baru dibuka pukul ${this.accessInfo.pulangBukaJam || (sesi && sesi.opensAt) || ''}`);
             return;
         }
 
@@ -2939,7 +2950,7 @@ const absensi = {
 
         // Tombol Pulang - ikut cek jendela sesi juga, sama seperti Masuk di atas.
         const sesiPulang = this._getSessions().find(s => s.field === 'clockOut');
-        const pulangBelumBuka = !!sesiPulang && !this._isSessionOpen(sesiPulang.opensAt);
+        const pulangBelumBuka = (!!sesiPulang && !this._isSessionOpen(sesiPulang.opensAt)) || this._pulangTerkunciWaktu();
 
         const btnOut = document.getElementById('btn-clock-out');
         if (btnOut) {
