@@ -1033,6 +1033,12 @@ table.sub td{padding:0 1mm 0 0}
                 u.sharedAdminMenus = latest;
                 storage.set('session', u);
             }
+            // Status Pekerjaan terbaru (menu Kontrak hanya untuk Outsourcing).
+            const sp = String(res.data.statusPekerjaan || '');
+            if (sp !== String(u.statusPekerjaan || '')) {
+                u.statusPekerjaan = sp;
+                storage.set('session', u);
+            }
             // Status Karyawan terbaru: Non Aktif -> keluar paksa; Pensiun -> menu dibatasi.
             const st = String(res.data.statusKaryawan || 'AKTIF').toUpperCase().replace(/[\s_-]+/g, '');
             if (st === 'NONAKTIF') { this._forceLogoutNonaktif(); return; }
@@ -1086,6 +1092,12 @@ table.sub td{padding:0 1mm 0 0}
         document.querySelectorAll('[data-shared-menu]').forEach(el => {
             el.classList.toggle('hidden', !this.hasSharedMenu(el.dataset.sharedMenu));
         });
+        // Menu Kontrak (PKWT) di sidebar karyawan: hanya untuk Status Pekerjaan "Outsourcing".
+        const navKontrak = document.getElementById('nav-kontrak');
+        if (navKontrak) {
+            const sp = String((this.currentUser && this.currentUser.statusPekerjaan) || '').trim().toLowerCase();
+            navKontrak.classList.toggle('hidden', sp !== 'outsourcing');
+        }
     },
 
     isLoggedIn() {
