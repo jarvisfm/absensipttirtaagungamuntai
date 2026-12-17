@@ -16,6 +16,146 @@ const settings = {
 
         await this.loadSettings();
         this.initForms();
+        try { this._injectLiburCard(); this.loadLibur(); } catch (e) { console.error('Kartu Hari Libur Nasional gagal dibuat:', e); }
+    },
+
+    // ===== Hari Libur Nasional (diinput Admin; langsung tersimpan, tidak lewat tombol Simpan Pengaturan) =====
+    liburYear: new Date().getFullYear(),
+    liburData: null, // { admin: [...], semua: { 'yyyy-MM-dd': nama } }
+
+    _hlEsc(v) {
+        return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+
+    _injectLiburCard() {
+        if (document.getElementById('st-libur-card')) return;
+        const grid = document.querySelector('#page-settings .settings-grid');
+        if (!grid) return;
+        const sec = document.createElement('section');
+        sec.className = 'settings-card st-card';
+        sec.id = 'st-libur-card';
+        const now = new Date().getFullYear();
+        const yearOpts = [now - 1, now, now + 1, now + 2].map(y => `<option value="${y}"${y === this.liburYear ? ' selected' : ''}>${y}</option>`).join('');
+        sec.innerHTML = `
+            <div class="st-card-head"><span class="st-ic st-ic-red"><i class="fas fa-flag"></i></span>
+                <div><h3>Hari Libur Nasional</h3><p>Tanggal merah yang ditentukan Admin</p></div></div>
+            <div class="system-settings">
+                <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:10px;">
+                    <div class="setting-info"><span class="setting-name">Tambah Hari Libur</span>
+                        <span class="setting-desc">Berlaku otomatis di absensi, izin, cuti, jadwal jaga operator, dan Excel Konsolidasi. <b>Tersimpan langsung</b> (tidak perlu tombol Simpan Pengaturan). Tanggal yang sudah ada akan diperbarui namanya.</span></div>
+                    <div class="st-hl-form">
+                        <input type="date" id="st-hl-tgl" aria-label="Tanggal">
+                        <input type="text" id="st-hl-nama" maxlength="100" placeholder="mis. Hari Kemerdekaan RI" aria-label="Nama hari libur">
+                        <button type="button" class="st-add-btn" id="st-hl-add" onclick="settings.addLibur()"><i class="fas fa-plus"></i> Tambah</button>
+                    </div>
+                </div>
+                <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:10px;">
+                    <div class="st-hl-head"><span class="setting-name">Daftar Tanggal Merah</span>
+                        <select id="st-hl-year" onchange="settings.ubahTahunLibur(this.value)" aria-label="Tahun">${yearOpts}</select></div>
+                    <div id="st-hl-list" class="st-hl-list"><div class="st-hl-empty"><i class="fas fa-spinner fa-spin"></i> Memuat...</div></div>
+                </div>
+            </div>`;
+        grid.appendChild(sec);
+    },
+
+    async ubahTahunLibur(y) {
+        this.liburYear = parseInt(y, 10) || new Date().getFullYear();
+        await this.loadLibur();
+    },
+
+    async loadLibur() {
+        const list = document.getElementById('st-hl-list');
+        if (!list) return;
+        const tahun = this.liburYear;
+        try {
+            const res = await api.getHariLiburAdmin(tahun);
+            if (tahun !== this.liburYear) return; // ganti tahun selagi memuat
+            if (!res || !res.success) {
+                list.innerHTML = `<div class="st-hl-empty">${this._hlEsc((res && res.error) || 'Gagal memuat daftar hari libur')}</div>`;
+                return;
+            }
+            this.liburData = res.data || { admin: [], semua: {} };
+        } catch (e) {
+            console.error('Gagal memuat hari libur:', e);
+            list.innerHTML = '<div class="st-hl-empty">Gagal memuat daftar hari libur</div>';
+            return;
+        }
+        this.renderLibur();
+    },
+
+    _hlTanggalLabel(tgl) {
+        const m = String(tgl).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return this._hlEsc(tgl);
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        try { return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+        catch (e) { return `${m[3]}/${m[2]}/${m[1]}`; }
+    },
+
+    renderLibur() {
+        const list = document.getElementById('st-hl-list');
+        if (!list || !this.liburData) return;
+        const adminByDate = {};
+        (this.liburData.admin || []).forEach(r => { adminByDate[r.tanggal] = r; });
+        const semua = this.liburData.semua || {};
+        const tanggal = Object.keys(semua).sort();
+        if (!tanggal.length) { list.innerHTML = '<div class="st-hl-empty">Belum ada tanggal merah untuk tahun ini.</div>'; return; }
+        list.innerHTML = tanggal.map(t => {
+            const adm = adminByDate[t];
+            const aksi = adm
+                ? `<span class="st-hl-badge adm">Admin</span><button type="button" class="st-hl-del" title="Hapus" onclick="settings.deleteLibur('${this._hlEsc(adm.id)}')"><i class="fas fa-trash"></i></button>`
+                : '<span class="st-hl-badge">Bawaan</span>';
+            return `<div class="st-hl-row">
+                <div class="st-hl-info"><b>${this._hlEsc(semua[t])}</b><small>${this._hlEsc(this._hlTanggalLabel(t))}</small></div>
+                <div class="st-hl-act">${aksi}</div>
+            </div>`;
+        }).join('');
+    },
+
+    async addLibur() {
+        if (this._hlSaving) return;
+        const tgl = ((document.getElementById('st-hl-tgl') || {}).value || '').trim();
+        const nama = ((document.getElementById('st-hl-nama') || {}).value || '').trim();
+        if (!tgl) { toast.error('Pilih tanggal hari libur'); return; }
+        if (!nama) { toast.error('Nama hari libur wajib diisi'); return; }
+        const btn = document.getElementById('st-hl-add');
+        this._hlSaving = true;
+        if (btn) btn.disabled = true;
+        try {
+            const res = await api.saveHariLibur({ tanggal: tgl, nama });
+            if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menyimpan hari libur'); return; }
+            toast.success(res.data && res.data.diperbarui ? 'Nama hari libur diperbarui' : 'Hari libur ditambahkan');
+            const nm = document.getElementById('st-hl-nama'); if (nm) nm.value = '';
+            const yr = parseInt(tgl.substring(0, 4), 10);
+            if (yr && yr !== this.liburYear) {
+                this.liburYear = yr;
+                const sel = document.getElementById('st-hl-year');
+                if (sel) {
+                    if (!Array.from(sel.options).some(o => o.value === String(yr))) sel.insertAdjacentHTML('beforeend', `<option value="${yr}">${yr}</option>`);
+                    sel.value = String(yr);
+                }
+            }
+            await this.loadLibur();
+        } catch (e) {
+            console.error('Gagal menyimpan hari libur:', e);
+            toast.error('Terjadi kesalahan saat menyimpan hari libur');
+        } finally {
+            this._hlSaving = false;
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    async deleteLibur(id) {
+        const r = ((this.liburData && this.liburData.admin) || []).find(x => String(x.id) === String(id));
+        if (!confirm(`Hapus hari libur "${r ? r.nama : ''}" (${r ? r.tanggal : ''})?\n\nTanggal ini tidak lagi dianggap tanggal merah, kecuali memang ada di kalender nasional/bawaan.`)) return;
+        try {
+            const res = await api.deleteHariLibur(id);
+            if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menghapus hari libur'); return; }
+            toast.success('Hari libur dihapus');
+            await this.loadLibur();
+        } catch (e) {
+            console.error('Gagal menghapus hari libur:', e);
+            toast.error('Terjadi kesalahan saat menghapus hari libur');
+        }
     },
 
     async loadSettings() {
