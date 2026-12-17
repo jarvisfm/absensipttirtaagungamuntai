@@ -253,23 +253,48 @@ const settings = {
     },
 
     // Layar loading saat menyimpan Pengaturan (menutup halaman + mencegah klik ganda).
+    // Tombol "Simpan Pengaturan": state menyimpan (progress bar di dalam tombol) -> Tersimpan / Gagal -> kembali normal.
+    _SAVE_IDLE: '<i class="fas fa-save"></i><span>Simpan Pengaturan</span>',
+
     _showSaveLoading() {
-        if (document.getElementById('settings-save-loading')) return;
-        const el = document.createElement('div');
-        el.id = 'settings-save-loading';
-        el.style.cssText = 'position:fixed;inset:0;z-index:10060;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.5);';
-        el.innerHTML = `
-            <div style="background:var(--bg-secondary,#fff);color:var(--text-primary,#111827);border-radius:16px;padding:28px 36px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);">
-                <i class="fas fa-spinner fa-spin" style="font-size:2rem;color:var(--color-primary,#F59E0B);"></i>
-                <div style="margin-top:12px;font-weight:600;">Menyimpan pengaturan...</div>
-                <div style="margin-top:4px;font-size:.8rem;color:var(--text-muted,#6b7280);">Mohon tunggu, jangan tutup halaman ini.</div>
-            </div>`;
-        document.body.appendChild(el);
+        const b = document.getElementById('btn-save-system');
+        if (!b) return;
+        clearInterval(this._saveProg);
+        clearTimeout(this._saveBtnT);
+        this._saveHasil = null;
+        b.classList.remove('done', 'fail');
+        b.classList.add('saving');
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        b.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i><span>Menyimpan...</span><i class="st-save-bar"></i>';
+        const bar = b.querySelector('.st-save-bar');
+        let p = 8;
+        bar.style.width = p + '%';
+        // Bar bergerak melambat mendekati 92% selama menunggu server, lalu penuh saat selesai.
+        this._saveProg = setInterval(() => { p += (92 - p) * 0.12; bar.style.width = p.toFixed(1) + '%'; }, 250);
     },
 
     _hideSaveLoading() {
-        const el = document.getElementById('settings-save-loading');
-        if (el) el.remove();
+        const b = document.getElementById('btn-save-system');
+        const old = document.getElementById('settings-save-loading'); // overlay versi lama, jaga-jaga
+        if (old) old.remove();
+        if (!b) return;
+        clearInterval(this._saveProg);
+        const bar = b.querySelector('.st-save-bar');
+        if (bar) bar.style.width = '100%';
+        const ok = this._saveHasil !== 'fail';
+        this._saveBtnT = setTimeout(() => {
+            b.classList.remove('saving');
+            b.classList.add(ok ? 'done' : 'fail');
+            b.setAttribute('aria-busy', 'false');
+            b.innerHTML = ok ? '<i class="fas fa-check"></i><span>Tersimpan</span>' : '<i class="fas fa-triangle-exclamation"></i><span>Gagal, coba lagi</span>';
+            this._saveBtnT = setTimeout(() => {
+                b.classList.remove('done', 'fail');
+                b.disabled = false;
+                b.innerHTML = this._SAVE_IDLE;
+            }, ok ? 2200 : 2800);
+        }, 350);
+        if (!ok) b.disabled = false; // gagal: boleh langsung coba lagi
     },
 
     async saveSystemSettings() {
@@ -319,8 +344,10 @@ const settings = {
                 office_locations:  JSON.stringify(validLocations),
             });
             this._jjoLockPrev = !!(jjoLock && jjoLock.checked);
+            this._saveHasil = 'ok';
             toast.success('Pengaturan sistem berhasil disimpan!');
         } catch (error) {
+            this._saveHasil = 'fail';
             console.error('Error saving system settings:', error);
             toast.error('Gagal menyimpan pengaturan sistem');
         } finally {
