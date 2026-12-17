@@ -8,7 +8,7 @@ const router = {
     routes: ['dashboard', 'absensi', 'face-recognition', 'izin', 'jurnal', 'cuti', 
          'approval-asmen', 'approval-manajer', 'approval-direktur', 'profile',
          'admin-dashboard', 'employees', 'karyawan', 'attendance-reports', 'jurnal-reports', 
-         'leave-reports', 'out-of-radius-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer', 'lembur'],
+         'leave-reports', 'out-of-radius-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer', 'lembur', 'kontrak'],
     
     init() {
         // Handle navigation clicks
@@ -102,6 +102,7 @@ const router = {
             'kgb': 'KGB dan Pangkat',
             'tukar-jadwal': 'Jadwal Jaga',
             lembur: 'Surat Lembur',
+            kontrak: 'Kontrak',
             'jadwal-jaga-manajer': 'Jadwal Jaga Operator',
             profile: 'Edit Profil'
         };
@@ -262,6 +263,9 @@ const router = {
                 break;
             case 'lembur':
                 if (window.initLembur) window.initLembur();
+                break;
+            case 'kontrak':
+                if (window.initKontrak) window.initKontrak();
                 break;
             case 'tukar-jadwal':
                 if (window.initTukarJadwal) window.initTukarJadwal();
