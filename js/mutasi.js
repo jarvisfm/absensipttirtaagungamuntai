@@ -11,6 +11,8 @@ const mutasi = {
     employees: [],
     selectedId: '',
     saving: false,
+    view: 'proses',      // 'proses' (form mutasi) | 'riwayat' (semua riwayat seluruh karyawan)
+    semua: null,         // cache semua riwayat mutasi (null = belum dimuat)
     BAGIAN: ['SPI', 'UMUM DAN KEPEGAWAIAN', 'KEUANGAN', 'HUBUNGAN LANGGANAN', 'TEKNIK DAN PENGAWASAN', 'OPERASI DAN JARINGAN'],
     UNIT_WILAYAH: ['BNA Amuntai', 'SPAM Alabio', 'SPAM Jarang Kuantan', 'SPAM Sungai Tabukan', 'SPAM Muara Tapus', 'SPAM Telaga Silaba', 'SPAM Rantau Bujur', 'SPAM Muara Baruh', 'SPAM Banjang', 'SPAM Tangkawang', 'SPAM Babirik', 'SPAM Danau Panggang', 'SPAM Paminggir'],
     UNIT_JAGA: ['SATPAM', 'TRD - BNA Amuntai', 'TRD - Cabang I', 'TRD - Cabang II', 'TRD - Cabang III'],
@@ -73,9 +75,123 @@ const mutasi = {
         return `<div class="mts-avatar${big ? ' big' : ''}" style="background:${this._color(e.id)}">${this._e(this._initials(e.nama))}</div>`;
     },
 
+    _heroHtml() {
+        return `
+        <div class="mts-hero">
+            <div class="mts-hero-ic"><i class="fas fa-right-left"></i></div>
+            <div>
+                <h2>Mutasi Jabatan</h2>
+                <p>Pindahkan karyawan ke jabatan baru. Data karyawan ikut diperbarui dan tercatat otomatis di Riwayat Mutasi.</p>
+            </div>
+        </div>`;
+    },
+
+    _tabsHtml() {
+        return `
+        <div class="mts-tabs">
+            <button type="button" class="mts-tab${this.view === 'proses' ? ' active' : ''}" onclick="mutasi.setView('proses')"><i class="fas fa-user-pen"></i> Proses Mutasi</button>
+            <button type="button" class="mts-tab${this.view === 'riwayat' ? ' active' : ''}" onclick="mutasi.setView('riwayat')"><i class="fas fa-clock-rotate-left"></i> Semua Riwayat Mutasi</button>
+        </div>`;
+    },
+
+    setView(v) {
+        this.view = v === 'riwayat' ? 'riwayat' : 'proses';
+        this.render();
+    },
+
+    // ---- Semua Riwayat Mutasi (seluruh karyawan) ----
+    _fmtTgl(d) {
+        const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[3]}/${m[2]}/${m[1]}` : this._e(d || '-');
+    },
+
+    _renderSemuaShell() {
+        const root = document.getElementById('mutasi-root');
+        if (!root) return;
+        root.innerHTML = `
+        ${this._heroHtml()}
+        ${this._tabsHtml()}
+        <div class="mts-card">
+            <div class="mts-sec"><i class="fas fa-clock-rotate-left"></i> Semua Riwayat Mutasi</div>
+            <div class="mts-all-bar">
+                <div class="mts-search"><i class="fas fa-search"></i>
+                    <input type="text" id="mts-all-q" placeholder="Cari nama, NIK, jabatan, nomor SK..." oninput="mutasi.filterSemua()">
+                </div>
+                <select id="mts-all-th" class="mts-input mts-all-sel" onchange="mutasi.filterSemua()"><option value="">Semua tahun</option></select>
+                <button type="button" class="mts-tab" onclick="mutasi.loadSemua(true)" title="Muat ulang"><i class="fas fa-rotate"></i></button>
+            </div>
+            <div class="mts-count" id="mts-all-count"></div>
+            <div id="mts-all-list"><div class="mts-empty-s"><i class="fas fa-spinner fa-spin"></i> Memuat riwayat mutasi...</div></div>
+        </div>`;
+    },
+
+    async loadSemua(paksa) {
+        if (this.semua === null || paksa) {
+            const list = document.getElementById('mts-all-list');
+            if (list) list.innerHTML = '<div class="mts-empty-s"><i class="fas fa-spinner fa-spin"></i> Memuat riwayat mutasi...</div>';
+            try {
+                const res = await api.getSemuaRiwayatMutasi();
+                if (!res || !res.success) {
+                    const l2 = document.getElementById('mts-all-list');
+                    if (l2) l2.innerHTML = `<div class="mts-err"><i class="fas fa-triangle-exclamation"></i> ${this._e((res && res.error) || 'Gagal memuat riwayat mutasi')}</div>`;
+                    return;
+                }
+                this.semua = res.data || [];
+            } catch (e) {
+                console.error('Gagal memuat semua riwayat mutasi:', e);
+                const l3 = document.getElementById('mts-all-list');
+                if (l3) l3.innerHTML = '<div class="mts-err"><i class="fas fa-triangle-exclamation"></i> Gagal memuat riwayat mutasi</div>';
+                return;
+            }
+        }
+        if (this.view !== 'riwayat') return; // pindah tab selagi memuat
+        // Isi pilihan tahun (dari tanggal surat) lalu tampilkan daftar.
+        const th = document.getElementById('mts-all-th');
+        if (th) {
+            const years = Array.from(new Set(this.semua.map(r => String(r.tanggalSurat || '').substring(0, 4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse();
+            const cur = th.value;
+            th.innerHTML = '<option value="">Semua tahun</option>' + years.map(y => `<option value="${y}"${y === cur ? ' selected' : ''}>${y}</option>`).join('');
+        }
+        this.filterSemua();
+    },
+
+    filterSemua() {
+        const list = document.getElementById('mts-all-list');
+        if (!list || this.semua === null) return;
+        const q = ((document.getElementById('mts-all-q') || {}).value || '').toLowerCase().trim();
+        const th = (document.getElementById('mts-all-th') || {}).value || '';
+        const rows = this.semua.filter(r => {
+            if (th && String(r.tanggalSurat || '').substring(0, 4) !== th) return false;
+            if (!q) return true;
+            return [r.nama, r.nik, r.nomorSurat, r.unorAsal, r.unorBaru].some(v => String(v || '').toLowerCase().includes(q));
+        });
+        const c = document.getElementById('mts-all-count');
+        if (c) c.textContent = `${rows.length} dari ${this.semua.length} riwayat mutasi`;
+        if (!rows.length) {
+            list.innerHTML = `<div class="mts-empty-s">${this.semua.length ? 'Tidak ada riwayat yang cocok dengan pencarian.' : 'Belum ada riwayat mutasi.'}</div>`;
+            return;
+        }
+        list.innerHTML = rows.map(r => {
+            const url = String(r.fileDokumenUrl || '');
+            const doc = /^https:\/\//i.test(url)
+                ? `<a class="mts-all-doc" href="${this._e(url)}" target="_blank" rel="noopener noreferrer" title="Buka dokumen SK"><i class="fas fa-file-pdf"></i> SK</a>` : '';
+            return `
+            <div class="mts-all-item">
+                ${this._avatar({ id: r.userId, nama: r.nama })}
+                <div class="mts-all-body">
+                    <div class="mts-all-name"><b>${this._e(r.nama || '(karyawan tidak ditemukan)')}</b>${r.nik ? `<small> · NIK ${this._e(r.nik)}</small>` : ''}</div>
+                    <div class="mts-tl-top"><b>${this._e(r.unorAsal || '-')}</b> <i class="fas fa-arrow-right"></i> <b>${this._e(r.unorBaru || '-')}</b></div>
+                    <div class="mts-tl-sub">${this._e(r.nomorSurat || '-')} · Terhitung ${this._fmtTgl(r.tanggalSurat)}</div>
+                </div>
+                ${doc}
+            </div>`;
+        }).join('');
+    },
+
     render() {
         const root = document.getElementById('mutasi-root');
         if (!root) return;
+        if (this.view === 'riwayat') { this._renderSemuaShell(); this.loadSemua(); return; }
         const items = this.employees.map(e => `
             <button type="button" class="mts-item${String(e.id) === String(this.selectedId) ? ' active' : ''}" data-id="${this._e(e.id)}"
                 data-q="${this._e(((e.nama || '') + ' ' + (e.nik || '') + ' ' + (e.jabatan || '')).toLowerCase())}" onclick="mutasi.select('${this._e(e.id)}')">
@@ -84,13 +200,8 @@ const mutasi = {
                 ${this._roleChip(e.role)}
             </button>`).join('');
         root.innerHTML = `
-        <div class="mts-hero">
-            <div class="mts-hero-ic"><i class="fas fa-right-left"></i></div>
-            <div>
-                <h2>Mutasi Jabatan</h2>
-                <p>Pindahkan karyawan ke jabatan baru. Data karyawan ikut diperbarui dan tercatat otomatis di Riwayat Mutasi.</p>
-            </div>
-        </div>
+        ${this._heroHtml()}
+        ${this._tabsHtml()}
         <div class="mts-layout">
             <aside class="mts-side">
                 <div class="mts-search"><i class="fas fa-search"></i>
@@ -308,6 +419,7 @@ const mutasi = {
                 toast.error((res && res.error) || 'Gagal memproses mutasi');
                 return;
             }
+            this.semua = null; // daftar "Semua Riwayat" dimuat ulang saat dibuka berikutnya
             toast.success(`Mutasi ${emp.nama || ''} berhasil disimpan`);
             if (res.riwayatError) toast.warning(res.riwayatError);
             // Segarkan data lokal & tampilan
