@@ -737,6 +737,14 @@ const profileManager = {
         // dobel bikin updateKaryawan() (yang menulis ulang SELURUH data
         // Keluarga) terkirim 2x nyaris bersamaan.
         if (this.isSubmittingProfile) return;
+
+        // [PERBAIKAN 2026-12-17] Data profil (termasuk Keluarga/Anak) HARUS sudah berhasil dimuat dulu.
+        // Kalau pemuatan gagal/timeout, form kosong - menyimpan saat itu akan MENIMPA data Keluarga
+        // yang ada di server dengan daftar kosong (data anak "hilang").
+        if (!this._detailCache) {
+            toast.error('Data profil belum berhasil dimuat. Muat ulang halaman lalu coba lagi.');
+            return;
+        }
         this.isSubmittingProfile = true;
 
         const saveBtn = document.getElementById('btn-save-profile');
