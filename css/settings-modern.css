@@ -47,23 +47,23 @@
 #page-settings .st-choice-desc { font-size: .76rem; line-height: 1.5; color: var(--text-muted, #64748b); }
 
 /* Daftar lokasi kantor */
-#page-settings .st-loc-list { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-#page-settings .st-loc-row { padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; }
-#page-settings .st-loc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-#page-settings .st-loc-badge { font-size: .78rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 999px; }
-#page-settings .st-loc-actions { display: inline-flex; gap: 8px; }
-#page-settings .st-btn { border: 0; border-radius: 10px; padding: 8px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-#page-settings .st-btn-detect { background: #fff; color: #0369a1; border: 1px solid #bae6fd; }
-#page-settings .st-btn-detect:hover { background: #e0f2fe; }
-#page-settings .st-btn-del { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-#page-settings .st-loc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-#page-settings .st-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-#page-settings .st-f-wide { grid-column: 1 / -1; }
-#page-settings .st-f span { font-size: .72rem; font-weight: 600; color: var(--text-muted, #64748b); }
-#page-settings .st-f input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: .85rem; background: #fff; }
-#page-settings .st-f input:focus, #page-settings .st-unit input:focus { outline: 2px solid rgba(234, 88, 12, .35); border-color: #ea580c; }
-#page-settings .st-add-btn { align-self: flex-start; background: transparent; color: #ea580c; border: 1.5px dashed #fdba74; padding: 9px 16px; border-radius: 12px; font-size: .82rem; font-weight: 600; cursor: pointer; }
-#page-settings .st-add-btn:hover { background: #fff7ed; }
+:is(#page-settings, #st-office-modal) .st-loc-list { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+:is(#page-settings, #st-office-modal) .st-loc-row { padding: 14px; border: 1px solid #e2e8f0; border-radius: 14px; background: #f8fafc; }
+:is(#page-settings, #st-office-modal) .st-loc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+:is(#page-settings, #st-office-modal) .st-loc-badge { font-size: .78rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 999px; }
+:is(#page-settings, #st-office-modal) .st-loc-actions { display: inline-flex; gap: 8px; }
+:is(#page-settings, #st-office-modal) .st-btn { border: 0; border-radius: 10px; padding: 8px 12px; font-size: .78rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+:is(#page-settings, #st-office-modal) .st-btn-detect { background: #fff; color: #0369a1; border: 1px solid #bae6fd; }
+:is(#page-settings, #st-office-modal) .st-btn-detect:hover { background: #e0f2fe; }
+:is(#page-settings, #st-office-modal) .st-btn-del { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+:is(#page-settings, #st-office-modal) .st-loc-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+:is(#page-settings, #st-office-modal) .st-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+:is(#page-settings, #st-office-modal) .st-f-wide { grid-column: 1 / -1; }
+:is(#page-settings, #st-office-modal) .st-f span { font-size: .72rem; font-weight: 600; color: var(--text-muted, #64748b); }
+:is(#page-settings, #st-office-modal) .st-f input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: .85rem; background: #fff; }
+:is(#page-settings, #st-office-modal) .st-f input:focus, #page-settings .st-unit input:focus { outline: 2px solid rgba(234, 88, 12, .35); border-color: #ea580c; }
+:is(#page-settings, #st-office-modal) .st-add-btn { align-self: flex-start; background: transparent; color: #ea580c; border: 1.5px dashed #fdba74; padding: 9px 16px; border-radius: 12px; font-size: .82rem; font-weight: 600; cursor: pointer; }
+:is(#page-settings, #st-office-modal) .st-add-btn:hover { background: #fff7ed; }
 
 /* Bar simpan: menempel di bawah supaya tombol selalu terlihat */
 #page-settings .st-savebar { position: sticky; top: 8px; z-index: 5; margin: 0 0 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -106,3 +106,28 @@
 #page-settings .st-hl-del { border: none; background: #fee2e2; color: #b91c1c; width: 30px; height: 30px; border-radius: 9px; cursor: pointer; }
 #page-settings .st-hl-del:hover { background: #fecaca; }
 #page-settings .st-hl-empty { padding: 18px; text-align: center; font-size: .82rem; color: var(--text-muted, #64748b); }
+
+/* Kartu Lokasi Kantor: ringkasan; daftar koordinat lengkap ada di modal */
+#page-settings .st-loc-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#page-settings .st-loc-count { font-size: .78rem; font-weight: 700; color: var(--text-muted, #64748b); margin-right: 4px; }
+#page-settings .st-loc-empty { font-size: .8rem; color: var(--text-muted, #64748b); }
+#page-settings .st-loc-chip { font-size: .75rem; font-weight: 600; color: #15803d; background: #dcfce7; padding: 4px 10px; border-radius: 999px; }
+#page-settings .st-loc-chip.warn { color: #b45309; background: #fef3c7; }
+
+/* Modal Koordinat Kantor (di level <body>, jadi tidak di-scope #page-settings) */
+.st-ov { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(15, 23, 42, .55); }
+.st-md { display: flex; flex-direction: column; width: 100%; max-width: 640px; max-height: 88vh; background: #fff; border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); }
+.st-md-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid #e2e8f0; }
+.st-md-head h3 { margin: 0 0 3px; font-size: 1.05rem; color: #0f172a; }
+.st-md-head p { margin: 0; font-size: .78rem; line-height: 1.5; color: #64748b; }
+.st-md-x { flex: 0 0 34px; height: 34px; border: 0; border-radius: 10px; background: #f1f5f9; color: #334155; cursor: pointer; }
+.st-md-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+.st-md-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-top: 1px solid #e2e8f0; }
+.st-md-foot .btn-primary { padding: 10px 24px; border-radius: 12px; font-weight: 700; }
+@media (max-width: 600px) { .st-ov { align-items: flex-end; padding: 0; } .st-md { max-height: 94vh; border-radius: 20px 20px 0 0; } }
+
+/* Kartu Hari Libur Nasional: selebar halaman, daftar 2 kolom di layar lebar */
+#page-settings #st-libur-card { grid-column: 1 / -1; }
+@media (min-width: 901px) {
+    #page-settings #st-libur-card .st-hl-list { display: grid; grid-template-columns: 1fr 1fr; }
+}
