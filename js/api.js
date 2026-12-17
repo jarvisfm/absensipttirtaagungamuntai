@@ -1350,6 +1350,10 @@ const api = {
     async applyMutasiKaryawan(data) {
         return this.request('applyMutasiKaryawan', { ...data, ...this._pbAuth() });
     },
+    // Semua riwayat mutasi seluruh karyawan (khusus Admin) - Menu Admin > Mutasi > Semua Riwayat
+    async getSemuaRiwayatMutasi() {
+        return this.request('getSemuaRiwayatMutasi', { ...this._pbAuth() });
+    },
     async saveRiwayatMutasi(data) {
         return this.request('saveRiwayatMutasi', { ...data, ...this._pbAuth() });
     },
