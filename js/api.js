@@ -991,6 +991,18 @@ const api = {
         return this.request('getHolidayDates', { year: y });
     },
 
+    // Hari Libur Nasional yang diinput Admin (Settings > Hari Libur Nasional) - langsung tersimpan & berlaku
+    // di absensi, izin, cuti, jadwal jaga operator & Excel Konsolidasi.
+    async getHariLiburAdmin(year) {
+        return this.request('getHariLiburAdmin', { year, ...this._pbAuth() });
+    },
+    async saveHariLibur(data) {
+        return this.request('saveHariLibur', { ...data, ...this._pbAuth() });
+    },
+    async deleteHariLibur(id) {
+        return this.request('deleteHariLibur', { id, ...this._pbAuth() });
+    },
+
     // ========== IZIN / PERMISSION ==========
 
     async getIzin(userId) {
