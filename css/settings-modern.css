@@ -83,3 +83,26 @@
     #page-settings .st-savebar .btn-primary { width: 100%; justify-content: center; }
 }
 #page-settings .system-settings { padding: 0; }
+
+/* [BARU] Kartu Hari Libur Nasional */
+#page-settings .st-ic-red { background: #fee2e2; color: #b91c1c; }
+#page-settings .st-hl-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#page-settings .st-hl-form input { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: .85rem; background: #fff; }
+#page-settings .st-hl-form input[type="text"] { flex: 1; min-width: 160px; }
+#page-settings .st-hl-form input:focus, #page-settings .st-hl-head select:focus { outline: 2px solid rgba(234, 88, 12, .35); border-color: #ea580c; }
+#page-settings .st-hl-form .st-add-btn { align-self: auto; white-space: nowrap; }
+#page-settings .st-hl-form .st-add-btn:disabled { opacity: .6; cursor: not-allowed; }
+#page-settings .st-hl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#page-settings .st-hl-head select { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: .85rem; font-weight: 600; background: #fff; }
+#page-settings .st-hl-list { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 14px; }
+#page-settings .st-hl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; }
+#page-settings .st-hl-row:last-child { border-bottom: none; }
+#page-settings .st-hl-info { min-width: 0; }
+#page-settings .st-hl-info b { display: block; font-size: .85rem; color: var(--text-primary, #0f172a); }
+#page-settings .st-hl-info small { font-size: .75rem; color: var(--text-muted, #64748b); }
+#page-settings .st-hl-act { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+#page-settings .st-hl-badge { font-size: .65rem; font-weight: 700; padding: 3px 9px; border-radius: 20px; background: #f1f5f9; color: #64748b; }
+#page-settings .st-hl-badge.adm { background: #ffedd5; color: #c2410c; }
+#page-settings .st-hl-del { border: none; background: #fee2e2; color: #b91c1c; width: 30px; height: 30px; border-radius: 9px; cursor: pointer; }
+#page-settings .st-hl-del:hover { background: #fecaca; }
+#page-settings .st-hl-empty { padding: 18px; text-align: center; font-size: .82rem; color: var(--text-muted, #64748b); }
