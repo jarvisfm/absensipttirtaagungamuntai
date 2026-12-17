@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="css/kgb.css">
     <link rel="stylesheet" href="css/tukar-jadwal.css">
     <link rel="stylesheet" href="css/lembur.css">
+    <link rel="stylesheet" href="css/kontrak.css">
     <link rel="stylesheet" href="css/jadwal-jaga-manajer.css">
     <link rel="stylesheet" href="css/page-hero.css">
     <link rel="stylesheet" href="css/menu-modern.css">
@@ -338,6 +339,13 @@
                                 <span>Surat Lembur</span>
                             </a>
                         </li>
+                        <!-- Menu Kontrak PKWT: karyawan menerima dokumen (js/kontrak.js) -->
+                        <li class="nav-item" id="nav-kontrak" data-page="kontrak">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-file-signature"></i>
+                                <span>Kontrak</span>
+                            </a>
+                        </li>
                         <!-- Jadwal Jaga Operator untuk Manajer, BACA SAJA (js/jadwal-jaga-manajer.js) -->
                         <li class="nav-item hidden" id="nav-jadwal-jaga-manajer" data-page="jadwal-jaga-manajer">
                             <a href="#" class="nav-link">
@@ -469,6 +477,12 @@
                                 <span>Data Karyawan</span>
                             </a>
                         </li>
+                                <li class="nav-item" id="nav-kontrak-admin" data-page="kontrak">
+                                    <a href="#" class="nav-link">
+                                        <i class="fas fa-file-signature"></i>
+                                        <span>Kontrak</span>
+                                    </a>
+                                </li>
                                 <li class="nav-item" data-page="attendance-reports">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-clipboard-list"></i>
@@ -3659,6 +3673,11 @@
                     <div id="lembur-root"></div>
                 </div>
 
+                <!-- Menu Kontrak PKWT (js/kontrak.js) -->
+                <div class="page" id="page-kontrak">
+                    <div id="kontrak-root"></div>
+                </div>
+
                 <!-- Tukar Jadwal Jaga Operator (js/tukar-jadwal.js) -->
                 <div class="page" id="page-tukar-jadwal">
                     <div id="tukar-jadwal-root"></div>
@@ -4904,6 +4923,7 @@
     <script src="js/kgb.js"></script>
     <script src="js/tukar-jadwal.js"></script>
     <script src="js/lembur.js"></script>
+    <script src="js/kontrak.js"></script>
     <script src="js/jadwal-jaga-manajer.js"></script>
     <script src="js/paraf.js"></script>
     <script src="js/izin.js"></script>
