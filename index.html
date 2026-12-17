@@ -3754,8 +3754,8 @@
                                     </div>
                                     <div class="setting-item" style="flex-direction:column;align-items:stretch;gap:12px;">
                                         <div class="setting-info"><span class="setting-name">Koordinat Kantor</span><span class="setting-desc">Lokasi kantor (bisa lebih dari satu, mis. Kantor Pusat + Unit SPAM) sebagai pusat radius absensi</span></div>
-                                        <div id="office-locations-list" class="st-loc-list"></div>
-                                        <button type="button" class="st-add-btn" onclick="settings.addOfficeLocationRow()"><i class="fas fa-plus"></i> Tambah Lokasi</button>
+                                        <div id="office-locations-summary" class="st-loc-sum"></div>
+                                        <button type="button" class="st-add-btn" onclick="settings.openOfficeModal()"><i class="fas fa-map-location-dot"></i> Kelola Koordinat</button>
                                     </div>
                                 </div>
                             </section>
@@ -3790,6 +3790,21 @@
             <a href="#" class="bottom-nav-item" data-page="profile"><i class="fas fa-user"></i><span>Profil</span></a>
             <a href="#" class="bottom-nav-item" id="bottom-nav-logout" onclick="auth.handleLogout()"><i class="fas fa-sign-out-alt"></i><span>Log Out</span></a>
         </nav>
+    </div>
+
+    <!-- Modal Koordinat Kantor (Settings > Lokasi Kantor). Daftar lokasi (#office-locations-list) dirender js/settings.js -->
+    <div class="st-ov" id="st-office-modal" style="display:none;" onclick="if (event.target === this) settings.closeOfficeModal()">
+        <div class="st-md" role="dialog" aria-modal="true" aria-labelledby="st-office-title">
+            <div class="st-md-head">
+                <div><h3 id="st-office-title">Koordinat Kantor</h3><p>Lokasi kantor (bisa lebih dari satu, mis. Kantor Pusat + Unit SPAM) sebagai pusat radius absensi. Setelah selesai, tekan <b>Simpan Pengaturan</b> di halaman.</p></div>
+                <button type="button" class="st-md-x" aria-label="Tutup" onclick="settings.closeOfficeModal()"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="st-md-body"><div id="office-locations-list" class="st-loc-list"></div></div>
+            <div class="st-md-foot">
+                <button type="button" class="st-add-btn" onclick="settings.addOfficeLocationRow()"><i class="fas fa-plus"></i> Tambah Lokasi</button>
+                <button type="button" class="btn-primary" onclick="settings.closeOfficeModal()">Selesai</button>
+            </div>
+        </div>
     </div>
 
     <!-- Modal Konfirmasi Logout -->
