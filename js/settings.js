@@ -357,6 +357,41 @@ const settings = {
                 </div>
             </div>
         `).join('');
+        this._renderOfficeSummary();
+    },
+
+    // Ringkasan di kartu Lokasi Kantor (daftar lengkap ada di modal "Kelola Koordinat")
+    _renderOfficeSummary() {
+        const el = document.getElementById('office-locations-summary');
+        if (!el) return;
+        const esc = (v) => this._hlEsc(v);
+        const daftar = this.officeLocations.filter(l => (l.nama && String(l.nama).trim()) || l.lat || l.lng);
+        if (!daftar.length) { el.innerHTML = '<span class="st-loc-empty">Belum ada lokasi kantor.</span>'; return; }
+        el.innerHTML = `<span class="st-loc-count">${daftar.length} lokasi terdaftar</span>` + daftar.map(l => {
+            const lengkap = String(l.lat || '').trim() && String(l.lng || '').trim();
+            return `<span class="st-loc-chip${lengkap ? '' : ' warn'}" title="${lengkap ? '' : 'Koordinat belum lengkap'}"><i class="fas ${lengkap ? 'fa-location-dot' : 'fa-triangle-exclamation'}"></i> ${esc(l.nama || 'Tanpa nama')}</span>`;
+        }).join('');
+    },
+
+    openOfficeModal() {
+        const m = document.getElementById('st-office-modal');
+        if (!m) return;
+        this.renderOfficeLocations();
+        m.style.display = 'flex';
+        if (!this._officeEsc) {
+            this._officeEsc = (e) => { if (e.key === 'Escape') this.closeOfficeModal(); };
+            document.addEventListener('keydown', this._officeEsc);
+        }
+        const first = m.querySelector('.office-loc-nama');
+        if (first) first.focus();
+    },
+
+    closeOfficeModal() {
+        const m = document.getElementById('st-office-modal');
+        if (!m) return;
+        this._syncOfficeLocationsFromDOM();
+        m.style.display = 'none';
+        this._renderOfficeSummary();
     },
 
     // Baca ulang nilai dari input yang sedang tampil ke this.officeLocations,
