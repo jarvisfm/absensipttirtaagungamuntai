@@ -96,3 +96,19 @@
 .mts-tl-top i { margin: 0 6px; color: #F59E0B; font-size: .72rem; }
 .mts-tl-sub { font-size: .76rem; color: var(--text-muted, #9ca3af); margin-top: 2px; }
 .mts-empty-s { text-align: center; color: var(--text-muted, #9ca3af); font-size: .85rem; padding: 14px 0; }
+
+/* [BARU] Tab & daftar "Semua Riwayat Mutasi" */
+.mts-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.mts-tab { border: 1.5px solid var(--border-color, #e5e7eb); background: var(--color-white, #fff); color: inherit; padding: 10px 16px; border-radius: 12px; font-family: inherit; font-weight: 600; font-size: .86rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: .15s; }
+.mts-tab:hover { border-color: #F59E0B; }
+.mts-tab.active { background: #F59E0B; border-color: #F59E0B; color: #fff; }
+.mts-all-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: stretch; }
+.mts-all-bar .mts-search { flex: 1; min-width: 220px; }
+.mts-all-sel { width: auto; min-width: 130px; }
+.mts-all-item { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border-color, #e5e7eb); }
+.mts-all-item:last-child { border-bottom: none; }
+.mts-all-body { flex: 1; min-width: 0; }
+.mts-all-name { font-size: .92rem; margin-bottom: 3px; }
+.mts-all-name small { color: var(--text-muted, #9ca3af); font-weight: 400; }
+.mts-all-doc { flex-shrink: 0; font-size: .74rem; font-weight: 700; padding: 6px 11px; border-radius: 20px; background: #FEF3C7; color: #B45309; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+.mts-all-doc:hover { background: #FDE68A; }
