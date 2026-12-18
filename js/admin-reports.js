@@ -1249,11 +1249,16 @@ const adminReports = {
             // ditambahkan ke totalHadir yang sudah dihitung di atas.
             let totalTidakHadir = 0;
             rows.forEach(r => {
+                // Badge Hadir dihitung per HARI (sama dengan Riwayat Absensi karyawan, absensi.js): hari yang punya
+                // sesi "Hadir (Kendala Teknis)"/"SPK" cuma +1 dan hanya kalau harinya belum terhitung lewat status.
+                const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
+                let adaSesiHadirKhusus = false;
                 ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                     const val = r[field];
                     if (val === 'Tidak Hadir') totalTidakHadir++;
-                    else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') totalHadir++;
+                    else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') adaSesiHadirKhusus = true;
                 });
+                if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
             });
 
             // Baris pending izin semu digabung SETELAH statistik di atas
@@ -1616,11 +1621,16 @@ const adminReports = {
             // (renderAttendanceReports) di atas, logikanya sama persis.
             let totalTidakHadir = 0;
             rows.forEach(r => {
+                // Badge Hadir dihitung per HARI (sama dengan Riwayat Absensi karyawan, absensi.js): hari yang punya
+                // sesi "Hadir (Kendala Teknis)"/"SPK" cuma +1 dan hanya kalau harinya belum terhitung lewat status.
+                const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
+                let adaSesiHadirKhusus = false;
                 ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                     const val = r[field];
                     if (val === 'Tidak Hadir') totalTidakHadir++;
-                    else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') totalHadir++;
+                    else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') adaSesiHadirKhusus = true;
                 });
+                if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
             });
 
             const pendingIzinRowsM = this._buildPendingIzinRowsForEmployee(emp.id, month);
@@ -2674,11 +2684,15 @@ const adminReports = {
             }
             let totalTidakHadir = 0;
             rows.forEach(r => {
+                // Per HARI: lihat catatan di tampilan Rekap Absensi.
+                const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
+                let adaSesiHadirKhusus = false;
                 SESI_HITUNG.forEach(f => {
                     const v = r[f];
                     if (v === 'Tidak Hadir') totalTidakHadir++;
-                    else if (v === 'Hadir (Kendala Teknis)' || v === 'SPK') totalHadir++;
+                    else if (v === 'Hadir (Kendala Teknis)' || v === 'SPK') adaSesiHadirKhusus = true;
                 });
+                if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
             });
             ringkasAoa.push([empIdx + 1, emp.name || '-', emp.bagian || '-', emp.position || '-', emp.shift || '-',
                 totalHadir, totalTerlambat, totalHadirTerlambat, totalTidakHadir, rows.length]);
@@ -3091,8 +3105,11 @@ const adminReports = {
             // - lihat Spk.gs) dihitung sebagai Hadir juga, per KEJADIAN sesi
             // - sama pola dengan tanpaKabar di bawah.
             const hadirKendalaSpk = attRows.reduce((count, r) => {
-                return count + this._rekapSesiFields(emp)
-                    .filter(field => r[field] === 'Hadir (Kendala Teknis)' || r[field] === 'SPK').length;
+                // Per HARI (bukan per sesi), dan hanya kalau harinya belum terhitung lewat status (hadirDasar).
+                const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
+                const adaSesiHadirKhusus = this._rekapSesiFields(emp)
+                    .some(field => r[field] === 'Hadir (Kendala Teknis)' || r[field] === 'SPK');
+                return count + (adaSesiHadirKhusus && !sudahTerhitungHadir ? 1 : 0);
             }, 0);
             const hadir = hadirDasar + hadirKendalaSpk;
             let hadirTerlambat = 0;
