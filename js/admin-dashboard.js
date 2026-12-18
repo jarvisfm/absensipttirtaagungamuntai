@@ -119,9 +119,12 @@ const adminDashboard = {
         'present-today': { key: 'present', judul: 'Hadir Hari Ini', c: '#10B981', soft: '#ECFDF5' },
         'absent-today': { key: 'absent', judul: 'Tidak Hadir', c: '#EF4444', soft: '#FEF2F2' },
         'late-today': { key: 'late', judul: 'Terlambat', c: '#F59E0B', soft: '#FFFBEB' },
-        'on-leave': { key: 'leave', judul: 'Sedang Cuti / Izin', c: '#8B5CF6', soft: '#F5F3FF' }
+        'on-leave': { key: 'leave', judul: 'Sedang Cuti / Izin', c: '#8B5CF6', soft: '#F5F3FF' },
+        // Daftar PENGAJUAN (bukan karyawan): aturannya sama dengan angka di kartu (status 'pending').
+        'pending-requests': { key: 'pending', judul: 'Menunggu Approval', c: '#64748B', soft: '#F1F5F9',
+            satuan: 'pengajuan', kosong: 'Tidak ada pengajuan yang menunggu approval.', hint: 'Klik untuk melihat daftar pengajuan' }
     },
-    _statLists: { present: [], absent: [], late: [], leave: [] },
+    _statLists: { present: [], absent: [], late: [], leave: [], pending: [] },
 
     // Susun daftar orang per kategori memakai aturan yang sama dengan angka di kartu.
     buildStatLists(todayStr) {
@@ -148,7 +151,38 @@ const adminDashboard = {
             if (!present.has(id) && !leave.has(id)) add(absent, e, e.bagian || '');
         });
         const arr = m => Array.from(m.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
-        this._statLists = { present: arr(present), absent: arr(absent), late: arr(late), leave: arr(leave) };
+
+        // Pengajuan Cuti & Izin yang menunggu approval (aturan SAMA dengan angka di kartu: status 'pending').
+        // Diurutkan dari yang paling lama menunggu; "meta" = sudah berapa lama menunggu.
+        const bln = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        const tgl = v => {
+            const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+            return m ? `${parseInt(m[3], 10)} ${bln[parseInt(m[2], 10) - 1]} ${m[1]}` : '';
+        };
+        const rentang = (a, b) => {
+            const x = tgl(a), y = tgl(b);
+            return !x ? '' : (!y || y === x ? x : `${x} - ${y}`);
+        };
+        const menunggu = iso => {
+            const t = Date.parse(iso || '');
+            if (isNaN(t)) return '';
+            const hari = Math.floor((Date.now() - t) / 86400000);
+            return hari <= 0 ? 'Hari ini' : `${hari} hari`;
+        };
+        const nama = (r, e) => (e && e.nama) || r.nama || r.userName || '-';
+        const pending = [];
+        this.leaves.filter(l => l.status === 'pending').forEach(l => pending.push({
+            t: Date.parse(l.appliedAt || '') || 0, nama: nama(l, emp[String(l.userId)]),
+            sub: [l.typeLabel || 'Cuti', rentang(l.startDate, l.endDate)].filter(Boolean).join(' \u2022 '), meta: menunggu(l.appliedAt)
+        }));
+        this.izin.filter(i => i.status === 'pending').forEach(i => pending.push({
+            t: Date.parse(i.appliedAt || i.createdAt || '') || 0, nama: nama(i, emp[String(i.userId)]),
+            sub: [i.typeLabel || 'Izin', rentang(i.date, i.dateEnd),
+                (i.jamKeluar && i.jamMasuk) ? `${i.jamKeluar}-${i.jamMasuk}` : ''].filter(Boolean).join(' \u2022 '),
+            meta: menunggu(i.appliedAt || i.createdAt)
+        }));
+        pending.sort((a, b) => (a.t || Infinity) - (b.t || Infinity));
+        this._statLists = { present: arr(present), absent: arr(absent), late: arr(late), leave: arr(leave), pending };
     },
 
     // Jadikan 4 kartu bisa diklik (dipasang sekali).
@@ -161,7 +195,7 @@ const adminDashboard = {
             card.classList.add('asc-click');
             card.setAttribute('role', 'button');
             card.setAttribute('tabindex', '0');
-            card.title = 'Klik untuk melihat daftar karyawan';
+            card.title = this.STAT_POPUP[id].hint || 'Klik untuk melihat daftar karyawan';
             card.addEventListener('click', () => this.lihatStat(id));
             card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.lihatStat(id); } });
         });
@@ -216,9 +250,9 @@ const adminDashboard = {
                 <span class="adm-pop-av">${esc((u.nama.trim().charAt(0) || '?').toUpperCase())}</span>
                 <span class="adm-pop-tx"><b>${esc(u.nama)}</b>${u.sub ? `<small>${esc(u.sub)}</small>` : ''}</span>
                 ${u.meta ? `<span class="adm-pop-meta">${esc(u.meta)}</span>` : ''}</div>`).join('')
-            : '<div class="adm-pop-empty">Tidak ada karyawan.</div>';
+            : `<div class="adm-pop-empty">${esc(cfg.kosong || 'Tidak ada karyawan.')}</div>`;
         ov.innerHTML = `<div class="adm-pop" role="dialog" aria-label="${esc(cfg.judul)}">
-            <div class="adm-pop-head"><b>${esc(cfg.judul)}</b><span class="adm-pop-n">${data.length} orang</span>
+            <div class="adm-pop-head"><b>${esc(cfg.judul)}</b><span class="adm-pop-n">${data.length} ${esc(cfg.satuan || 'orang')}</span>
                 <button type="button" class="adm-pop-x" aria-label="Tutup"><i class="fas fa-xmark"></i></button></div>
             ${data.length > 10 ? '<input type="text" class="adm-pop-q" placeholder="Cari nama..." autocomplete="off">' : ''}
             <div class="adm-pop-list">${rows(data)}</div></div>`;
