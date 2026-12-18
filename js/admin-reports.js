@@ -41,6 +41,27 @@ const adminReports = {
         } catch (e) { console.error('Gagal memuat kuota karyawan:', e); }
     },
 
+    // [TAMBAHAN 2026-12-18] Badge "Estimasi Potongan Rp ..." per karyawan untuk periode yang sedang ditampilkan
+    // (bulan / rentang tanggal Rekap Absensi). Tarif & aturan: lihat PotonganAbsensi di session-status.js.
+    _potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir) {
+        if (typeof PotonganAbsensi === 'undefined') return '';
+        const cek = (d) => {
+            if (month) return d.startsWith(month);
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+        };
+        const id = String(emp.id);
+        const sv = this.kuotaServer && this.kuotaServer[id];
+        const kuota = sv && sv.izin ? sv.izin.kuota : (this.izinHarianQuota && this.izinHarianQuota.kuota);
+        return PotonganAbsensi.badgeHtml(emp, {
+            terlambat: totalTerlambat,
+            tidakHadir: totalTidakHadir,
+            keluarKantor: PotonganAbsensi.keluarKantor(this.rawIzin, id, cek),
+            izinLebih: PotonganAbsensi.izinLebih(this.rawIzin, id, kuota, cek)
+        });
+    },
+
     _kuotaBadgesHtml(empId, small) {
         const id = String(empId);
         const sv = this.kuotaServer && this.kuotaServer[id];
@@ -1287,6 +1308,7 @@ const adminReports = {
                                 <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
                                 <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
                                 ${this._kuotaBadgesHtml(emp.id)}
+                                ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir)}
                             </div>
                         </div>
                     </td>
@@ -1654,6 +1676,7 @@ const adminReports = {
                         <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
                         <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
                         ${this._kuotaBadgesHtml(emp.id)}
+                        ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir)}
                     </div>
             `;
 
