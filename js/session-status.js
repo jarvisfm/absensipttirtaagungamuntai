@@ -399,7 +399,7 @@ window.isAttendanceRowCountable = isAttendanceRowCountable;
 
 /**
  * [TAMBAHAN 2026-12-18] Estimasi Potongan (badge di Rekap Absensi admin & Riwayat Absensi karyawan).
- * - Terlambat, Tidak Hadir, dan Izin Keluar Kantor (disetujui) -> "Potongan Per Kali".
+ * - Terlambat, Tidak Hadir, dan Izin Keluar Kantor (per sesi, kecuali Pulang) -> "Potongan Per Kali".
  * - Izin Harian disetujui yang MELEWATI kuota tahunan (default 2 hari) -> "Potongan Per Hari" per hari kelebihan.
  * Tarif mengikuti kategori karyawan (status pekerjaan + jabatan/role). Hanya ESTIMASI untuk tampilan.
  */
@@ -435,6 +435,17 @@ const PotonganAbsensi = {
 
     rupiah(n) {
         return 'Rp ' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    },
+
+    // Izin Keluar Kantor dihitung PER SESI: tiap sesi (Masuk/Istirahat Keluar/Istirahat Masuk) yang berstatus
+    // "Izin Keluar Kantor" = 1 kali. Sesi Pulang TIDAK dihitung. rows = baris absensi karyawan.
+    sesiKeluarKantor(rows, cekTanggal) {
+        let n = 0;
+        (rows || []).forEach(r => {
+            if (!cekTanggal(String(r.date || ''))) return;
+            ['clockIn', 'breakStart', 'breakEnd'].forEach(f => { if (r[f] === 'Izin Keluar Kantor') n++; });
+        });
+        return n;
     },
 
     // Jumlah Izin Keluar Kantor (disetujui) milik userId pada periode (cekTanggal(dateStr) -> boolean).
