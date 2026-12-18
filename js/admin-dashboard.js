@@ -19,6 +19,7 @@ const adminDashboard = {
         this.updateStats();
         this.bindStatPopups();
         this.renderJenisKaryawan();
+        this.renderGrupKaryawan(); // [TAMBAHAN] badge Bagian & Unit Wilayah
         this.renderRecentActivity();
         this.renderGolonganChart();
         this.renderPendidikanChart();
@@ -324,6 +325,128 @@ const adminDashboard = {
     lihatJenis(jenis) {
         const d = this._jenisLists && this._jenisLists[jenis];
         if (d) this.bukaPopupDaftar(d.cfg, d.orang);
+    },
+
+    // ── [TAMBAHAN] Badge BAGIAN & UNIT WILAYAH ───────────────────
+    // Dua kartu di bawah "Jenis Karyawan": 1 badge per Bagian / per Unit Wilayah beserta
+    // jumlah karyawannya. Klik badge -> popup daftar karyawan (popup yang sama dengan
+    // kartu statistik & badge Jenis Karyawan). Data dari this.employees (sama dengan
+    // kartu "Total Karyawan"), jadi jumlah semua badge dalam 1 kartu = total karyawan.
+    GRUP_WARNA: [
+        { c: '#6366F1', soft: '#EEF2FF', line: '#C7D2FE' },
+        { c: '#14B8A6', soft: '#F0FDFA', line: '#99F6E4' },
+        { c: '#F59E0B', soft: '#FFFBEB', line: '#FDE68A' },
+        { c: '#EC4899', soft: '#FDF2F8', line: '#FBCFE8' },
+        { c: '#3B82F6', soft: '#EFF6FF', line: '#BFDBFE' },
+        { c: '#10B981', soft: '#ECFDF5', line: '#A7F3D0' },
+        { c: '#8B5CF6', soft: '#F5F3FF', line: '#DDD6FE' },
+        { c: '#F97316', soft: '#FFF7ED', line: '#FED7AA' }
+    ],
+    GRUP_DEF: [
+        { id: 'bagian', judul: 'Bagian', ket: 'Berdasarkan Bagian di Data Karyawan', icon: 'fa-sitemap', judulIc: '#6366F1', kosong: 'Belum diisi',
+            ambil: e => e.bagian, meta: e => e.unitWilayah },
+        { id: 'unit', judul: 'Unit Wilayah', ket: 'Berdasarkan Unit Wilayah / Unit Jaga di Data Karyawan', icon: 'fa-location-dot', judulIc: '#14B8A6', kosong: 'Belum diisi',
+            ambil: e => e.unitWilayah, meta: e => e.bagian }
+    ],
+    _grupLists: {},
+
+    _grupEsc(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+
+    _grupStyle() {
+        if (document.getElementById('adm-grup-style')) return;
+        const st = document.createElement('style');
+        st.id = 'adm-grup-style';
+        st.textContent = `
+            .ag-q { width: 100%; max-width: 280px; padding: 8px 12px; margin: 0 0 12px; border: 1px solid rgba(148,163,184,.45); border-radius: 10px; font: inherit; font-size: .84rem; background: transparent; color: inherit; }
+            .ag-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+            .ag-badge { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; text-align: left; font: inherit; color: inherit; min-width: 0;
+                background: var(--soft); border: 1px solid var(--line); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+            .ag-badge:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px var(--c); }
+            .ag-badge:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+            .ag-ic { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 11px; color: #fff; background: var(--c); font-size: .9rem; }
+            .ag-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+            .ag-label { font-size: .74rem; font-weight: 600; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ag-num { font-size: 1.3rem; font-weight: 800; line-height: 1.15; color: var(--text-primary); }
+            .ag-pct { padding: 2px 9px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--c); font-size: .7rem; font-weight: 700; }
+            .ag-empty { margin: 0; font-size: .85rem; color: var(--text-muted); }
+            @media (max-width: 576px) { .ag-badges { grid-template-columns: 1fr; } }
+            @media (prefers-reduced-motion: reduce) { .ag-badge { transition: none; } }`;
+        document.head.appendChild(st);
+    },
+
+    // Kelompokkan karyawan menurut 1 field. Huruf besar/kecil & spasi ganda disamakan
+    // ("Umum dan Kepegawaian" = "UMUM DAN KEPEGAWAIAN"); yang kosong masuk "Belum diisi" (selalu terakhir).
+    _kelompokkan(def) {
+        const peta = new Map();
+        (this.employees || []).forEach(e => {
+            const raw = String(def.ambil(e) || '').replace(/\s+/g, ' ').trim();
+            const key = raw.toUpperCase();
+            if (!peta.has(key)) peta.set(key, { label: raw || def.kosong, kosong: !raw, orang: [] });
+            peta.get(key).orang.push({ nama: e.nama || e.name || '-', sub: e.jabatan || '', meta: String(def.meta(e) || '').replace(/\s+/g, ' ').trim() });
+        });
+        const arr = Array.from(peta.values());
+        arr.forEach(g => g.orang.sort((a, b) => a.nama.localeCompare(b.nama, 'id', { numeric: true })));
+        arr.sort((a, b) => (a.kosong - b.kosong) || (b.orang.length - a.orang.length) || a.label.localeCompare(b.label, 'id', { numeric: true }));
+        return arr;
+    },
+
+    renderGrupKaryawan() {
+        const anchor = document.getElementById('aj-card');
+        if (!anchor) return;
+        this._grupStyle();
+        let host = document.getElementById('ag-host');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'ag-host';
+            anchor.insertAdjacentElement('afterend', host);
+        }
+        const total = (this.employees || []).length;
+        const esc = s => this._grupEsc(s);
+        this._grupLists = {};
+
+        host.innerHTML = this.GRUP_DEF.map(def => {
+            const grup = this._kelompokkan(def);
+            this._grupLists[def.id] = { def, grup };
+            const badges = grup.map((g, i) => {
+                const w = this.GRUP_WARNA[g.kosong ? 0 : i % this.GRUP_WARNA.length];
+                const warna = g.kosong ? { c: '#94A3B8', soft: '#F8FAFC', line: '#E2E8F0' } : w;
+                const pct = total ? Math.round((g.orang.length / total) * 100) : 0;
+                return `<button type="button" class="ag-badge" style="--c:${warna.c};--soft:${warna.soft};--line:${warna.line}" data-label="${esc(g.label.toLowerCase())}"
+                        onclick="adminDashboard.lihatGrup('${def.id}', ${i})" title="Lihat karyawan ${esc(def.judul)}: ${esc(g.label)}">
+                        <span class="ag-ic"><i class="fas ${g.kosong ? 'fa-circle-question' : def.icon}"></i></span>
+                        <span class="ag-body"><span class="ag-label">${esc(g.label)}</span><span class="ag-num" data-n="${g.orang.length}">0</span></span>
+                        <span class="ag-pct">${pct}%</span></button>`;
+            }).join('');
+            return `<div class="aj-card" id="ag-card-${def.id}">
+                <div class="aj-head">
+                    <div><h3><i class="fas ${def.icon}" style="color:${def.judulIc}"></i> ${esc(def.judul)}</h3><p>${esc(def.ket)}</p></div>
+                    <span class="aj-total">${grup.length} ${esc(def.judul.toLowerCase())} &bull; ${total} orang</span>
+                </div>
+                ${grup.length > 8 ? `<input type="text" class="ag-q" placeholder="Cari ${esc(def.judul.toLowerCase())}..." autocomplete="off" oninput="adminDashboard.cariGrup('${def.id}', this.value)">` : ''}
+                <div class="ag-badges" id="ag-badges-${def.id}">${badges || `<p class="ag-empty">Belum ada data karyawan.</p>`}</div>
+            </div>`;
+        }).join('');
+
+        host.querySelectorAll('.ag-num').forEach(el => this.animateNumber(el, 0, parseInt(el.dataset.n, 10) || 0));
+    },
+
+    // Klik badge: popup daftar karyawan kelompok itu.
+    lihatGrup(id, i) {
+        const d = this._grupLists[id];
+        const g = d && d.grup[i];
+        if (!g) return;
+        const w = g.kosong ? { c: '#94A3B8', soft: '#F8FAFC' } : this.GRUP_WARNA[i % this.GRUP_WARNA.length];
+        this.bukaPopupDaftar({ judul: d.def.judul + ': ' + g.label, c: w.c, soft: w.soft }, g.orang);
+    },
+
+    // Kotak cari di atas badge (muncul kalau kelompoknya banyak).
+    cariGrup(id, q) {
+        const k = String(q || '').trim().toLowerCase();
+        document.querySelectorAll('#ag-badges-' + id + ' .ag-badge').forEach(b => {
+            b.style.display = (!k || (b.dataset.label || '').indexOf(k) !== -1) ? '' : 'none';
+        });
     },
 
     animateNumber(element, start, end) {
