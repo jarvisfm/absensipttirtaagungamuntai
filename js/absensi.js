@@ -1310,7 +1310,7 @@ const absensi = {
             <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
             <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
             <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
-            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir)}
+            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir, rows)}
             ${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<div style="flex-basis:100%;"><span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span></div>' : ''}
         `;
     },
@@ -1340,7 +1340,7 @@ const absensi = {
           .finally(() => { this._potonganCtxLoading = null; });
     },
 
-    _potonganBadgeHtml(totalTerlambat, totalTidakHadir) {
+    _potonganBadgeHtml(totalTerlambat, totalTidakHadir, rows) {
         if (typeof PotonganAbsensi === 'undefined') return '';
         this._muatKonteksPotongan();
         const c = this._potonganCtx;
@@ -1351,7 +1351,7 @@ const absensi = {
         return PotonganAbsensi.badgeHtml(c.emp, {
             terlambat: totalTerlambat,
             tidakHadir: totalTidakHadir,
-            keluarKantor: PotonganAbsensi.keluarKantor(c.izin, c.id, cek),
+            keluarKantor: PotonganAbsensi.sesiKeluarKantor(rows, cek),
             izinLebih: PotonganAbsensi.izinLebih(c.izin, c.id, c.kuota, cek)
         });
     },
