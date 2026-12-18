@@ -396,3 +396,80 @@ window.getShiftTypesConfigFull = getShiftTypesConfigFull;
 window.getSessionAttendanceLabel = getSessionAttendanceLabel;
 window.countBreakSessionsVeryLate = countBreakSessionsVeryLate;
 window.isAttendanceRowCountable = isAttendanceRowCountable;
+
+/**
+ * [TAMBAHAN 2026-12-18] Estimasi Potongan (badge di Rekap Absensi admin & Riwayat Absensi karyawan).
+ * - Terlambat, Tidak Hadir, dan Izin Keluar Kantor (disetujui) -> "Potongan Per Kali".
+ * - Izin Harian disetujui yang MELEWATI kuota tahunan (default 2 hari) -> "Potongan Per Hari" per hari kelebihan.
+ * Tarif mengikuti kategori karyawan (status pekerjaan + jabatan/role). Hanya ESTIMASI untuk tampilan.
+ */
+const PotonganAbsensi = {
+    TARIF: {
+        manajer:     { label: 'Manajer',             hari: 257000, kali: 64250 },
+        kepalaspi:   { label: 'Kepala SPI',          hari: 257000, kali: 64250 },
+        asmen:       { label: 'Asisten Manajer',     hari: 182000, kali: 45500 },
+        jafung:      { label: 'Pejabat Fungsional',  hari: 182000, kali: 45500 },
+        auditor:     { label: 'Asmen Auditor',       hari: 182000, kali: 45500 },
+        staf:        { label: 'Staf',                hari: 125000, kali: 31250 },
+        kontrak:     { label: 'Kontrak',             hari: 32000,  kali: 8000 },
+        outsourcing: { label: 'Outsourcing',         hari: 32000,  kali: 8000 }
+    },
+
+    // Kategori tarif dari data karyawan (statusPekerjaan, jabatan/position, role). null = tidak ada tarif (mis. Direktur).
+    kategori(emp) {
+        if (!emp) return null;
+        const low = v => String(v || '').toLowerCase();
+        const sp = low(emp.statusPekerjaan);
+        if (/outsourc|outsorsing|kopkar/.test(sp)) return 'outsourcing';
+        if (/kontrak/.test(sp)) return 'kontrak';
+        const jab = low(emp.jabatan || emp.position);
+        const role = low(emp.role);
+        if (role === 'direktur' || /direktur/.test(jab)) return null;
+        if (/kepala\s+(spi|bagian)/.test(jab)) return 'kepalaspi';
+        if (/auditor/.test(jab)) return 'auditor';
+        if (/asisten\s+manajer|asmen/.test(jab) || role === 'asmen') return 'asmen';
+        if (/fungsional|jafung/.test(jab)) return 'jafung';
+        if (/manajer|manager/.test(jab) || role === 'manajer') return 'manajer';
+        return 'staf';
+    },
+
+    rupiah(n) {
+        return 'Rp ' + Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    },
+
+    // Jumlah Izin Keluar Kantor (disetujui) milik userId pada periode (cekTanggal(dateStr) -> boolean).
+    keluarKantor(izinList, userId, cekTanggal) {
+        return (izinList || []).filter(i => String(i.userId) === String(userId) && i.type === 'keluar_kantor'
+            && i.status === 'approved' && cekTanggal(String(i.date || ''))).length;
+    },
+
+    // Jumlah HARI Izin Harian (disetujui) yang melewati kuota tahunan, dan tanggal mulainya jatuh di periode.
+    izinLebih(izinList, userId, kuota, cekTanggal) {
+        const q = Number.isFinite(Number(kuota)) ? Number(kuota) : 2;
+        const list = (izinList || []).filter(i => String(i.userId) === String(userId) && i.type === 'izin_harian' && i.status === 'approved')
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        const kum = {};
+        let lebih = 0;
+        list.forEach(i => {
+            const thn = String(i.date || '').substring(0, 4);
+            const dur = parseInt(i.duration, 10) || 0;
+            const awal = kum[thn] || 0;
+            const akhir = awal + dur;
+            if (cekTanggal(String(i.date || ''))) lebih += Math.max(0, akhir - Math.max(awal, q));
+            kum[thn] = akhir;
+        });
+        return lebih;
+    },
+
+    // HTML badge. null/'' kalau kategori tidak punya tarif.
+    badgeHtml(emp, hit) {
+        const kat = this.kategori(emp);
+        if (!kat) return '';
+        const t = this.TARIF[kat];
+        const kali = (hit.terlambat || 0) + (hit.tidakHadir || 0) + (hit.keluarKantor || 0);
+        const total = kali * t.kali + (hit.izinLebih || 0) * t.hari;
+        const rinci = `${t.label}: Rp ${t.kali.toLocaleString('id-ID')}/kali x ${kali} (Terlambat ${hit.terlambat || 0}, Tidak Hadir ${hit.tidakHadir || 0}, Izin Keluar Kantor ${hit.keluarKantor || 0}) + Rp ${t.hari.toLocaleString('id-ID')}/hari x ${hit.izinLebih || 0} hari Izin Harian melebihi kuota`;
+        return `<span title="${rinci}" style="background:#EDE9FE;color:#5B21B6;padding:3px 10px;border-radius:20px;font-weight:600;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Estimasi Potongan ${this.rupiah(total)}</span>`;
+    }
+};
+window.PotonganAbsensi = PotonganAbsensi;
