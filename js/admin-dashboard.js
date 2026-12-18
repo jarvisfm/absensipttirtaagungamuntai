@@ -54,6 +54,26 @@ const adminDashboard = {
             this.izin = storage.get('izin', []);
             this.jurnals = storage.get('jurnals', []);
         }
+
+        // [TAMBAHAN 18 Desember 2026] Karyawan yang Status Karyawan-nya bukan AKTIF (NONAKTIF /
+        // PENSIUN) tidak ikut dihitung & tidak tampil di semua badge/kartu dashboard admin
+        // (Total, Hadir, Tidak Hadir, Menunggu Approval, Bagian, Jenis Karyawan, dll). Status
+        // kosong dianggap aktif - sama dengan aturan _tjAktif() di backend.
+        this._sembunyikanNonaktif();
+    },
+
+    _sembunyikanNonaktif() {
+        const aktif = e => {
+            const st = String((e && e.statusKaryawan) || '').trim().toUpperCase();
+            return !st || st === 'AKTIF' || st === 'ACTIVE';
+        };
+        const nonaktifIds = new Set((this.employees || []).filter(e => !aktif(e)).map(e => String(e.id)));
+        if (!nonaktifIds.size) return;
+        const bukan = r => !nonaktifIds.has(String(r && r.userId));
+        this.employees = this.employees.filter(aktif);
+        this.attendance = (this.attendance || []).filter(bukan);
+        this.leaves = (this.leaves || []).filter(bukan);
+        this.izin = (this.izin || []).filter(bukan);
     },
 
     updateStats() {
