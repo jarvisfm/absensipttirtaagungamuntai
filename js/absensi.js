@@ -1310,8 +1310,50 @@ const absensi = {
             <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
             <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
             <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
+            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir)}
             ${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<div style="flex-basis:100%;"><span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span></div>' : ''}
         `;
+    },
+
+    // [TAMBAHAN 2026-12-18] Data untuk badge "Estimasi Potongan": profil karyawan (jabatan/status pekerjaan),
+    // daftar izin, dan kuota Izin Harian - dimuat SEKALI di latar belakang, lalu badge digambar ulang.
+    _muatKonteksPotongan() {
+        const user = auth.getCurrentUser();
+        if (!user) return;
+        const id = String(user.employeeId || user.id);
+        if (this._potonganCtx && this._potonganCtx.id === id) return;
+        if (this._potonganCtxLoading === id) return;
+        this._potonganCtxLoading = id;
+        Promise.all([
+            api.getKaryawanDetail(id).catch(() => null),
+            this._getIzinDataOnce(id).catch(() => null),
+            api.getIzinHarianBalance(id).catch(() => null)
+        ]).then(([det, izin, bal]) => {
+            this._potonganCtx = {
+                id,
+                emp: (det && det.success && det.data) ? det.data : { jabatan: user.jabatan, role: user.role },
+                izin: (izin && izin.success) ? (izin.data || []) : [],
+                kuota: (bal && bal.success && bal.data && Number.isFinite(Number(bal.data.kuota))) ? Number(bal.data.kuota) : 2
+            };
+            this.renderHistoryStats(this._getHistoryForSelectedMonth());
+        }).catch(() => { /* badge potongan saja yang tidak tampil */ })
+          .finally(() => { this._potonganCtxLoading = null; });
+    },
+
+    _potonganBadgeHtml(totalTerlambat, totalTidakHadir) {
+        if (typeof PotonganAbsensi === 'undefined') return '';
+        this._muatKonteksPotongan();
+        const c = this._potonganCtx;
+        if (!c) return '';
+        const select = document.getElementById('attendance-history-month');
+        const bulan = select ? select.value : '';
+        const cek = (d) => !bulan || d.startsWith(bulan);
+        return PotonganAbsensi.badgeHtml(c.emp, {
+            terlambat: totalTerlambat,
+            tidakHadir: totalTidakHadir,
+            keluarKantor: PotonganAbsensi.keluarKantor(c.izin, c.id, cek),
+            izinLebih: PotonganAbsensi.izinLebih(c.izin, c.id, c.kuota, cek)
+        });
     },
 
     _getHistoryForSelectedMonth() {
