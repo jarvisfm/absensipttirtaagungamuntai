@@ -355,24 +355,52 @@ const adminDashboard = {
     },
 
     _grupStyle() {
-        if (document.getElementById('adm-grup-style')) return;
+        // v2 (ringkas): menggantikan gaya lama tanpa menumpuk dua <style>
+        const lama = document.getElementById('adm-grup-style');
+        if (lama) lama.remove();
+        if (document.getElementById('adm-grup-style-v2')) return;
         const st = document.createElement('style');
-        st.id = 'adm-grup-style';
+        st.id = 'adm-grup-style-v2';
         st.textContent = `
-            .ag-q { width: 100%; max-width: 280px; padding: 8px 12px; margin: 0 0 12px; border: 1px solid rgba(148,163,184,.45); border-radius: 10px; font: inherit; font-size: .84rem; background: transparent; color: inherit; }
-            .ag-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-            .ag-badge { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; text-align: left; font: inherit; color: inherit; min-width: 0;
+            .ag-combo { padding: 14px 16px; }
+            .ag-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+            .ag-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 13px; background: rgba(148,163,184,.16); }
+            .ag-tab { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: .82rem; font-weight: 600;
+                color: var(--text-secondary); cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+            .ag-tab i { font-size: .8rem; }
+            .ag-tab b { padding: 1px 8px; border-radius: 99px; background: rgba(100,116,139,.16); font-size: .7rem; font-weight: 800; }
+            .ag-tab:hover { color: var(--text-primary); }
+            .ag-tab.on { background: var(--bg-secondary, #fff); color: var(--text-primary); box-shadow: 0 1px 5px rgba(15,23,42,.14); }
+            .ag-tab.on b { background: #EEF2FF; color: #4338CA; }
+            .ag-tab:focus-visible { outline: 2px solid #6366F1; outline-offset: 2px; }
+            .ag-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+            .ag-ket { margin: 0; font-size: .74rem; color: var(--text-muted); }
+            .ag-q { width: 100%; max-width: 220px; padding: 6px 11px; border: 1px solid rgba(148,163,184,.45); border-radius: 9px; font: inherit; font-size: .8rem; background: transparent; color: inherit; }
+            .ag-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+            .ag-badges.ag-fold { max-height: 126px; overflow: hidden; }
+            .ag-badges.ag-over { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+            .ag-badge { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 12px; text-align: left; font: inherit; color: inherit; min-width: 0;
                 background: var(--soft); border: 1px solid var(--line); cursor: pointer; transition: transform .15s, box-shadow .15s; }
-            .ag-badge:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px var(--c); }
+            .ag-badge:hover { transform: translateY(-1px); box-shadow: 0 6px 14px -8px var(--c); }
             .ag-badge:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
-            .ag-ic { width: 36px; height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 11px; color: #fff; background: var(--c); font-size: .9rem; }
+            .ag-ic { width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: #fff; background: var(--c); font-size: .78rem; }
             .ag-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-            .ag-label { font-size: .74rem; font-weight: 600; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ag-num { font-size: 1.3rem; font-weight: 800; line-height: 1.15; color: var(--text-primary); }
-            .ag-pct { padding: 2px 9px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--c); font-size: .7rem; font-weight: 700; }
+            .ag-label { font-size: .7rem; font-weight: 600; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ag-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+            .ag-num { font-size: 1.1rem; font-weight: 800; line-height: 1.15; color: var(--text-primary); }
+            .ag-pct { padding: 1px 7px; border-radius: 99px; background: #fff; border: 1px solid var(--line); color: var(--c); font-size: .66rem; font-weight: 700; }
+            .ag-more { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px auto 0; padding: 5px 16px; border: 1px dashed rgba(148,163,184,.75); border-radius: 99px;
+                background: transparent; font: inherit; font-size: .76rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; }
+            .ag-more:hover { background: rgba(148,163,184,.14); color: var(--text-primary); }
+            .ag-more[hidden] { display: none; }
             .ag-empty { margin: 0; font-size: .85rem; color: var(--text-muted); }
-            @media (max-width: 576px) { .ag-badges { grid-template-columns: 1fr; } }
-            @media (prefers-reduced-motion: reduce) { .ag-badge { transition: none; } }`;
+            @media (max-width: 576px) {
+                .ag-combo { padding: 12px; }
+                .ag-tabs { width: 100%; } .ag-tab { flex: 1; justify-content: center; padding: 7px 8px; }
+                .ag-badges { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+                .ag-badge { padding: 6px 8px; gap: 7px; } .ag-ic { width: 26px; height: 26px; font-size: .7rem; } .ag-pct { padding: 0 6px; font-size: .62rem; }
+            }
+            @media (prefers-reduced-motion: reduce) { .ag-badge, .ag-tab { transition: none; } }`;
         document.head.appendChild(st);
     },
 
@@ -405,8 +433,11 @@ const adminDashboard = {
         const total = (this.employees || []).length;
         const esc = s => this._grupEsc(s);
         this._grupLists = {};
+        if (!this._grupTab) this._grupTab = this.GRUP_DEF[0].id;
+        this._grupOpen = this._grupOpen || {};
+        const aktif = this._grupTab;
 
-        host.innerHTML = this.GRUP_DEF.map(def => {
+        const panes = this.GRUP_DEF.map(def => {
             const grup = this._kelompokkan(def);
             this._grupLists[def.id] = { def, grup };
             const badges = grup.map((g, i) => {
@@ -414,22 +445,97 @@ const adminDashboard = {
                 const warna = g.kosong ? { c: '#94A3B8', soft: '#F8FAFC', line: '#E2E8F0' } : w;
                 const pct = total ? Math.round((g.orang.length / total) * 100) : 0;
                 return `<button type="button" class="ag-badge" style="--c:${warna.c};--soft:${warna.soft};--line:${warna.line}" data-label="${esc(g.label.toLowerCase())}"
-                        onclick="adminDashboard.lihatGrup('${def.id}', ${i})" title="Lihat karyawan ${esc(def.judul)}: ${esc(g.label)}">
+                        onclick="adminDashboard.lihatGrup('${def.id}', ${i})" title="${esc(g.label)} - ${g.orang.length} orang (klik untuk melihat daftar)">
                         <span class="ag-ic"><i class="fas ${g.kosong ? 'fa-circle-question' : def.icon}"></i></span>
-                        <span class="ag-body"><span class="ag-label">${esc(g.label)}</span><span class="ag-num" data-n="${g.orang.length}">0</span></span>
-                        <span class="ag-pct">${pct}%</span></button>`;
+                        <span class="ag-body"><span class="ag-label">${esc(g.label)}</span>
+                            <span class="ag-row"><span class="ag-num" data-n="${g.orang.length}">0</span><span class="ag-pct">${pct}%</span></span></span></button>`;
             }).join('');
-            return `<div class="aj-card" id="ag-card-${def.id}">
-                <div class="aj-head">
-                    <div><h3><i class="fas ${def.icon}" style="color:${def.judulIc}"></i> ${esc(def.judul)}</h3><p>${esc(def.ket)}</p></div>
-                    <span class="aj-total">${grup.length} ${esc(def.judul.toLowerCase())} &bull; ${total} orang</span>
+            return { def, grup, badges };
+        });
+
+        // Satu kartu, dua tab (Bagian | Unit Wilayah), tiap tab terlipat 2 baris + "Tampilkan semua".
+        host.innerHTML = `<div class="aj-card ag-combo" id="ag-card">
+            <div class="ag-top">
+                <div class="ag-tabs" role="tablist" aria-label="Pengelompokan karyawan">${panes.map(p => `
+                    <button type="button" role="tab" class="ag-tab${p.def.id === aktif ? ' on' : ''}" id="ag-tab-${p.def.id}" aria-selected="${p.def.id === aktif}"
+                        onclick="adminDashboard.pilihGrupTab('${p.def.id}')" title="${esc(p.def.ket)}">
+                        <i class="fas ${p.def.icon}" style="color:${p.def.judulIc}"></i><span>${esc(p.def.judul)}</span><b>${p.grup.length}</b></button>`).join('')}
                 </div>
-                ${grup.length > 8 ? `<input type="text" class="ag-q" placeholder="Cari ${esc(def.judul.toLowerCase())}..." autocomplete="off" oninput="adminDashboard.cariGrup('${def.id}', this.value)">` : ''}
-                <div class="ag-badges" id="ag-badges-${def.id}">${badges || `<p class="ag-empty">Belum ada data karyawan.</p>`}</div>
-            </div>`;
-        }).join('');
+                <span class="aj-total">${total} orang</span>
+            </div>
+            ${panes.map(p => `<div class="ag-pane" id="ag-pane-${p.def.id}" role="tabpanel"${p.def.id === aktif ? '' : ' hidden'}>
+                <div class="ag-tools"><p class="ag-ket">${esc(p.def.ket)}</p>
+                    ${p.grup.length > 8 ? `<input type="text" class="ag-q" placeholder="Cari ${esc(p.def.judul.toLowerCase())}..." autocomplete="off" oninput="adminDashboard.cariGrup('${p.def.id}', this.value)">` : ''}</div>
+                <div class="ag-badges ag-fold" id="ag-badges-${p.def.id}">${p.badges || `<p class="ag-empty">Belum ada data karyawan.</p>`}</div>
+                <button type="button" class="ag-more" id="ag-more-${p.def.id}" onclick="adminDashboard.toggleGrup('${p.def.id}')" hidden></button>
+            </div>`).join('')}
+        </div>`;
 
         host.querySelectorAll('.ag-num').forEach(el => this.animateNumber(el, 0, parseInt(el.dataset.n, 10) || 0));
+
+        // Ukur apakah isi melebihi 2 baris (butuh tombol "Tampilkan semua"). Diulang bila lebar berubah,
+        // termasuk saat halaman dashboard baru tampil (lebar 0 -> terukur).
+        requestAnimationFrame(() => this._ukurGrup(this._grupTab));
+        this._grupLebar = 0;
+        const cek = () => {
+            const w = host.clientWidth;
+            if (Math.abs(w - (this._grupLebar || 0)) > 1) { this._grupLebar = w; this._ukurGrup(this._grupTab); }
+        };
+        if (window.ResizeObserver) {
+            if (this._grupRO) this._grupRO.disconnect();
+            this._grupRO = new ResizeObserver(cek);
+            this._grupRO.observe(host);
+        } else if (!this._grupResizeBound) {
+            this._grupResizeBound = true;
+            window.addEventListener('resize', cek);
+        }
+    },
+
+    // Ganti tab Bagian <-> Unit Wilayah.
+    pilihGrupTab(id) {
+        if (!this._grupLists[id]) return;
+        this._grupTab = id;
+        this.GRUP_DEF.forEach(d => {
+            const on = d.id === id;
+            const tab = document.getElementById('ag-tab-' + d.id);
+            const pane = document.getElementById('ag-pane-' + d.id);
+            if (tab) { tab.classList.toggle('on', on); tab.setAttribute('aria-selected', on ? 'true' : 'false'); }
+            if (pane) pane.hidden = !on;
+        });
+        this._ukurGrup(id);
+    },
+
+    // Hitung ulang apakah daftar melebihi 2 baris (hanya bisa diukur saat panelnya tampil).
+    _ukurGrup(id) {
+        const el = document.getElementById('ag-badges-' + id);
+        const pane = document.getElementById('ag-pane-' + id);
+        if (!el || !pane || pane.hidden || el.getClientRects().length === 0) return;
+        if (!el.dataset.q) {
+            el.classList.add('ag-fold'); // ukur dalam keadaan terlipat
+            el.dataset.over = el.scrollHeight > el.clientHeight + 2 ? '1' : '';
+        }
+        this._terapkanGrup(id);
+    },
+
+    // Terapkan status lipat/buka + tombol sesuai hasil ukur, pencarian, dan pilihan pengguna.
+    _terapkanGrup(id) {
+        const el = document.getElementById('ag-badges-' + id);
+        const btn = document.getElementById('ag-more-' + id);
+        if (!el || !btn) return;
+        const over = !!el.dataset.over;
+        const cari = !!el.dataset.q;
+        const buka = !!this._grupOpen[id];
+        const lipat = over && !buka && !cari;
+        el.classList.toggle('ag-fold', lipat);
+        el.classList.toggle('ag-over', lipat);
+        btn.hidden = !over || cari;
+        const n = (this._grupLists[id] && this._grupLists[id].grup.length) || 0;
+        btn.innerHTML = buka ? 'Ringkas <i class="fas fa-chevron-up"></i>' : `Tampilkan semua (${n}) <i class="fas fa-chevron-down"></i>`;
+    },
+
+    toggleGrup(id) {
+        this._grupOpen[id] = !this._grupOpen[id];
+        this._terapkanGrup(id);
     },
 
     // Klik badge: popup daftar karyawan kelompok itu.
@@ -447,6 +553,12 @@ const adminDashboard = {
         document.querySelectorAll('#ag-badges-' + id + ' .ag-badge').forEach(b => {
             b.style.display = (!k || (b.dataset.label || '').indexOf(k) !== -1) ? '' : 'none';
         });
+        // Saat mencari, daftar dibuka penuh supaya hasilnya tidak terpotong; kosongkan = kembali terlipat.
+        const el = document.getElementById('ag-badges-' + id);
+        if (el) {
+            if (k) el.dataset.q = k; else delete el.dataset.q;
+            if (k) this._terapkanGrup(id); else this._ukurGrup(id);
+        }
     },
 
     animateNumber(element, start, end) {
