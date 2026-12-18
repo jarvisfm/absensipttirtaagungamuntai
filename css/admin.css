@@ -844,3 +844,14 @@
     flex-shrink: 0;
     cursor: pointer;
 }
+
+/* Cetak (Ctrl+P) halaman Rekap Absensi: hanya rekap per karyawan - tanpa judul halaman, kartu filter,
+   tombol "Tampilkan lebih banyak", dan tombol mengambang (muat ulang / ke atas). */
+@media print {
+    #page-attendance-reports .reports-header,
+    #page-attendance-reports .reports-filters-card,
+    #page-attendance-reports #att-more-row,
+    body:has(#page-attendance-reports.active) .floating-icons {
+        display: none !important;
+    }
+}
