@@ -539,6 +539,12 @@ const PotonganAbsensi = {
         const hariKosong = (rows || []).filter(r => r && r._syntheticTidakHadir && !r._belumAbsen && cek(String(r.date || ''))).length;
         hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + hariKosong * ((duaSesi ? 2 : 4) - 1) });
         if (!this.isTRD(emp)) return hit;
+        // TRD: Pulang yang kosong pada tanggal yang sudah lewat tetap dihitung 1 kali, walau belum ada Masuk
+        // sesudahnya (hari ini tidak dihitung). Yang sudah ditandai "Tidak Hadir" tidak terhitung dua kali.
+        const hariIni = new Date(Date.now() + 8 * 3600000).toISOString().substring(0, 10); // tanggal WITA
+        const pulangKosong = (rows || []).filter(r => r && !r._syntheticTidakHadir && /^\d{1,2}[:.]\d{2}/.test(String(r.clockIn || '').trim())
+            && !String(r.clockOut || '').trim() && String(r.date || '') < hariIni && cek(String(r.date || ''))).length;
+        hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + pulangKosong });
         let brkLate = 0, brkTH = 0, kk = 0;
         (rows || []).forEach(r => {
             if (!r || r._syntheticTidakHadir) return;
