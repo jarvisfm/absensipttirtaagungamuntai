@@ -93,7 +93,10 @@ const slipGaji = {
             err = 'Gagal memuat slip gaji';
         }
         this.rows = list;
-        const items = list.map(r => `
+        // Karyawan Outsourcing: slip format Koperasi (slipOut) - kosong untuk karyawan lain
+        const outList = await slipOut.loadSaya();
+        const outItems = slipOut.itemsHtml();
+        const items = outItems + list.map(r => `
             <div class="sg-month">
                 <div class="sg-month-ic"><i class="fas fa-file-invoice-dollar"></i></div>
                 <div class="sg-month-txt">
@@ -146,7 +149,8 @@ const slipGaji = {
             ['import', 'fa-file-import', 'Import Data'],
             ['penerimaan', 'fa-money-bill-wave', 'Gaji Penerimaan'],
             ['potongan', 'fa-scissors', 'Gaji Potongan'],
-            ['kirim', 'fa-paper-plane', 'Print & Kirim']
+            ['kirim', 'fa-paper-plane', 'Print & Kirim'],
+            ['outsourcing', 'fa-handshake', 'Slip Outsourcing']
         ];
         root.innerHTML = `
             <div class="sg-hero"><div class="sg-hero-ic"><i class="fas fa-file-invoice-dollar"></i></div>
@@ -162,7 +166,7 @@ const slipGaji = {
     async switchTab(t) {
         this.tab = t;
         document.querySelectorAll('#slip-gaji-root .sg-tab').forEach((el, i) => {
-            el.classList.toggle('active', ['import', 'penerimaan', 'potongan', 'kirim'][i] === t);
+            el.classList.toggle('active', ['import', 'penerimaan', 'potongan', 'kirim', 'outsourcing'][i] === t);
         });
         await this.renderTab();
     },
@@ -171,6 +175,7 @@ const slipGaji = {
         const body = document.getElementById('sg-body');
         if (!body) return;
         if (this.tab === 'import') { this.renderImport(); return; }
+        if (this.tab === 'outsourcing') { await slipOut.renderAdminTab(body); return; }
         body.innerHTML = '<div class="sg-card"><i class="fas fa-spinner fa-spin"></i> Memuat data...</div>';
         await this.loadRows();
         if (this.tab === 'kirim') await this.ensureEmployees();
@@ -1364,6 +1369,545 @@ const slipGaji = {
         if (el) el.remove();
     }
 };
+
+// =====================================================================
+//  SLIP OUTSOURCING (format Koperasi) - Admin input & Karyawan Outsourcing menerima lembar slip
+//  Backend: SlipOutsourcing.gs. Slip Gaji karyawan lain (slipGaji di atas) TIDAK terpengaruh.
+// =====================================================================
+const slipOut = {
+    // Kop & identitas di lembar slip (ubah di sini kalau ada perubahan)
+    KOP_NAMA: 'KOPERASI KONSUMEN TIRTA AGUNG AMUNTAI',
+    KOP_BARIS: [
+        'BADAN HUKUM NOMOR : 021/BH/IX/1996 TGL 12 JUNI 1996',
+        'PERUBAHAN ANGGARAN DASAR NOMOR : AHU-0000406.AH.01.39.TAHUN 2026',
+        'JL. PALANG MERAH NO 319 A KEL. MURUNG SARI KEC. AMUNTAI TENGAH'
+    ],
+    PERUSAHAAN: 'Koperasi Konsumen Tirta Agung Amuntai',
+
+    PEND: [['gajiPokok', 'Gaji Pokok'], ['lembur', 'Lembur']],
+    POT: [['pinjaman', 'Pinjaman'], ['sembako', 'Sembako'], ['simpananWajib', 'Simpanan Wajib'], ['simpananRamadhan', 'Simpanan Ramadhan'],
+        ['barang', 'Barang'], ['absen', 'Absen'], ['bpjs', 'BPJS'], ['bpjstk', 'BPJSTK']],
+
+    periode: '',
+    rows: [],
+    periods: [],
+    setting: {},
+    ttdDirty: { ketua: false, bendahara: false },
+    dirty: false,
+    busy: false,
+    saya: [],
+
+    _e(s) { return slipGaji._e(s); },
+    FIELDS() { return this.PEND.concat(this.POT).map(x => x[0]); },
+    rp(n) { n = Math.round(Number(n) || 0); return (n < 0 ? '-Rp' : 'Rp') + Math.abs(n).toLocaleString('id-ID'); },
+    fmt(n) { return (n === '' || n === null || n === undefined) ? '' : Math.round(Number(n) || 0).toLocaleString('id-ID'); },
+    labelPeriode(p) { p = String(p || ''); return p.length === 6 ? slipGaji.namaBulan(parseInt(p.substring(4), 10)) + ' ' + p.substring(0, 4) : p; },
+    _adaIsi(r) { return this.FIELDS().some(f => r[f] !== '' && r[f] !== null && r[f] !== undefined); },
+    _hitung(r) {
+        let jp = 0, jpot = 0;
+        this.PEND.forEach(x => { jp += Number(r[x[0]]) || 0; });
+        this.POT.forEach(x => { jpot += Number(r[x[0]]) || 0; });
+        return { jp, jpot, diterima: jp - jpot };
+    },
+
+    terbilang(n) {
+        n = Math.round(Number(n) || 0);
+        if (n === 0) return 'Nol';
+        const neg = n < 0; n = Math.abs(n);
+        const s = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+        const f = (x) => {
+            if (x < 12) return s[x];
+            if (x < 20) return f(x - 10) + ' Belas';
+            if (x < 100) return f(Math.floor(x / 10)) + ' Puluh' + (x % 10 ? ' ' + f(x % 10) : '');
+            if (x < 200) return 'Seratus' + (x - 100 ? ' ' + f(x - 100) : '');
+            if (x < 1000) return f(Math.floor(x / 100)) + ' Ratus' + (x % 100 ? ' ' + f(x % 100) : '');
+            if (x < 2000) return 'Seribu' + (x - 1000 ? ' ' + f(x - 1000) : '');
+            if (x < 1e6) return f(Math.floor(x / 1e3)) + ' Ribu' + (x % 1e3 ? ' ' + f(x % 1e3) : '');
+            if (x < 1e9) return f(Math.floor(x / 1e6)) + ' Juta' + (x % 1e6 ? ' ' + f(x % 1e6) : '');
+            if (x < 1e12) return f(Math.floor(x / 1e9)) + ' Miliar' + (x % 1e9 ? ' ' + f(x % 1e9) : '');
+            return f(Math.floor(x / 1e12)) + ' Triliun' + (x % 1e12 ? ' ' + f(x % 1e12) : '');
+        };
+        return (neg ? 'Minus ' : '') + f(n);
+    },
+
+    // ---------- CSS lembar slip (dipakai tampilan modal & cetak) ----------
+    _slipCss() {
+        return `
+        .so-slip{font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#000;width:100%;max-width:780px;margin:0 auto;background:#fff}
+        .so-slip *{box-sizing:border-box}
+        .so-kop{padding:6px 4px 14px}.so-kop b{display:block;font-size:17px;letter-spacing:.2px;margin-bottom:5px}
+        .so-kop span{display:block;font-size:9.5px;line-height:1.55}
+        .so-box{border:1px solid #000}
+        .so-title{text-align:center;font-weight:700;font-size:19px;padding:6px 0;border-bottom:1px solid #000}
+        .so-meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;padding:14px 20px 12px;font-size:12.5px}
+        .so-meta div{display:flex}.so-meta i{font-style:normal;width:92px;flex-shrink:0}.so-meta u{text-decoration:none;margin-right:8px}
+        .so-h2{font-weight:700;font-size:15px;padding:6px 20px 8px}
+        .so-cols{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #000}
+        .so-col{padding:6px 14px 10px;display:flex;flex-direction:column}.so-col+.so-col{border-left:1px solid #000}
+        .so-colh{text-align:center;font-weight:700;text-decoration:underline;margin-bottom:14px}
+        .so-col table{width:100%;border-collapse:collapse}.so-col td{padding:2px 0;vertical-align:top;font-size:12.5px}
+        .so-col td.l{text-transform:uppercase}.so-col td.c{width:20px;text-align:center}.so-col td.v{text-align:right;white-space:nowrap}
+        .so-col .sp{flex:1;min-height:12px}
+        .so-tot{display:flex;justify-content:space-between;font-weight:700;padding-top:10px}
+        .so-net{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #000;border-bottom:1px solid #000;padding:9px 20px;font-weight:700;font-size:15px}
+        .so-terbilang{padding:8px 20px;font-style:italic;font-size:12px}
+        .so-sg{display:grid;grid-template-columns:1fr 1fr;padding:14px 40px 10px;text-align:center;font-size:12.5px;gap:10px}
+        .so-sg img{display:block;margin:2px auto;height:56px;max-width:180px;object-fit:contain}.so-sg .sp{height:56px}
+        .so-sg b{display:block;margin-top:4px}
+        @media (max-width:560px){.so-cols{grid-template-columns:1fr}.so-col+.so-col{border-left:none;border-top:1px solid #000}.so-meta{grid-template-columns:1fr}.so-sg{padding:12px 10px}.so-net{font-size:13px}}`;
+    },
+    _injectCss() {
+        if (document.getElementById('so-slip-style')) return;
+        const st = document.createElement('style');
+        st.id = 'so-slip-style';
+        st.textContent = this._slipCss();
+        document.head.appendChild(st);
+    },
+
+    // ---------- Lembar slip ----------
+    slipHtml(r) {
+        const s = r.setting || this.setting || {};
+        const h = this._hitung(r);
+        const baris = (arr) => arr.map(x => {
+            const v = r[x[0]];
+            return `<tr><td class="l">${this._e(x[1])}</td><td class="c">:</td><td class="v">${(v === '' || v === null || v === undefined) ? '' : this.rp(v)}</td></tr>`;
+        }).join('');
+        const ttd = (img) => img && /^data:image\/png;base64,/.test(img)
+            ? `<img src="${this._e(img)}" alt="Tanda tangan">` : '<div class="sp"></div>';
+        return `
+        <div class="so-slip">
+            <div class="so-kop"><b>${this._e(this.KOP_NAMA)}</b>${this.KOP_BARIS.map(t => `<span>${this._e(t)}</span>`).join('')}</div>
+            <div class="so-box">
+                <div class="so-title">SLIP GAJI</div>
+                <div class="so-meta">
+                    <div><i>Nama</i><u>:</u><span>${this._e(r.nama)}</span></div>
+                    <div><i>Perusahaan</i><u>:</u><span>${this._e(this.PERUSAHAAN)}</span></div>
+                    <div><i>NIK</i><u>:</u><span>${this._e(r.nik)}</span></div>
+                    <div><i>Periode</i><u>:</u><span>${this._e(this.labelPeriode(r.periode))}</span></div>
+                </div>
+                <div class="so-h2">PENDAPATAN KARYAWAN</div>
+                <div class="so-cols">
+                    <div class="so-col"><div class="so-colh">PENDAPATAN</div>
+                        <table>${baris(this.PEND)}</table><div class="sp"></div>
+                        <div class="so-tot"><span>TOTAL PENDAPATAN</span><span>: ${this.rp(h.jp)}</span></div></div>
+                    <div class="so-col"><div class="so-colh">PEMOTONGAN</div>
+                        <table>${baris(this.POT)}</table><div class="sp"></div>
+                        <div class="so-tot"><span>TOTAL PEMOTONGAN</span><span>: ${this.rp(h.jpot)}</span></div></div>
+                </div>
+                <div class="so-net"><span>TOTAL PENDAPATAN DITERIMA KARYAWAN</span><span>: ${this.rp(h.diterima)}</span></div>
+                <div class="so-terbilang">Terbilang : ${this._e(this.terbilang(h.diterima))} Rupiah</div>
+                <div class="so-sg">
+                    <div>Diketahui oleh<br>${this._e(s.ketuaJabatan || 'Ketua')}${ttd(s.ketuaTtd)}<b>${this._e(s.ketuaNama || '')}</b></div>
+                    <div>Dikeluarkan oleh<br>${this._e(s.bendaharaJabatan || 'Bendahara')}${ttd(s.bendaharaTtd)}<b>${this._e(s.bendaharaNama || '')}</b></div>
+                </div>
+            </div>
+        </div>`;
+    },
+
+    _cetak(htmlBody, judul) {
+        const w = window.open('', '_blank');
+        if (!w) { toast.error('Pop-up diblokir browser. Izinkan pop-up untuk mencetak.'); return; }
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${this._e(judul)}</title>
+            <style>body{margin:0;padding:18px}.so-slip{page-break-after:always;margin-bottom:24px}.so-slip:last-child{page-break-after:auto}@page{margin:10mm}${this._slipCss()}</style></head>
+            <body>${htmlBody}<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>`);
+        w.document.close();
+    },
+
+    _modalSlip(r) {
+        this._injectCss();
+        this.closeSlip();
+        const el = document.createElement('div');
+        el.className = 'sg-modal';
+        el.id = 'so-modal';
+        el.innerHTML = `
+            <div class="sg-modal-box" style="max-width:840px">
+                <div class="sg-modal-head"><b>Slip Gaji - ${this._e(this.labelPeriode(r.periode))}</b>
+                    <div><button type="button" class="sg-btn sg-btn-sm sg-btn-primary" id="so-print"><i class="fas fa-print"></i> Cetak</button>
+                    <button type="button" class="sg-btn sg-btn-sm" id="so-x"><i class="fas fa-times"></i></button></div></div>
+                <div class="sg-modal-body">${this.slipHtml(r)}</div>
+            </div>`;
+        el.addEventListener('click', e => { if (e.target === el) this.closeSlip(); });
+        document.body.appendChild(el);
+        el.querySelector('#so-x').onclick = () => this.closeSlip();
+        el.querySelector('#so-print').onclick = () => this._cetak(this.slipHtml(r), `Slip Gaji ${r.nama} ${this.labelPeriode(r.periode)}`);
+    },
+    closeSlip() { const el = document.getElementById('so-modal'); if (el) el.remove(); },
+
+    // =====================================================================
+    //  KARYAWAN (Outsourcing): hanya menerima lembar slip
+    // =====================================================================
+    async loadSaya() {
+        this.saya = [];
+        try {
+            const res = await api.getSlipOutsourcingSaya();
+            if (res && res.success) this.saya = res.data || [];
+        } catch (e) { console.error('Gagal memuat slip outsourcing:', e); }
+        return this.saya;
+    },
+    itemsHtml() {
+        return this.saya.map(r => `
+            <div class="sg-month">
+                <div class="sg-month-ic"><i class="fas fa-file-invoice-dollar"></i></div>
+                <div class="sg-month-txt"><b>${this._e(this.labelPeriode(r.periode))}</b></div>
+                <button type="button" class="sg-btn sg-btn-primary" onclick="slipOut.openSlip('${this._e(r.id)}')"><i class="fas fa-eye"></i> Lihat</button>
+            </div>`).join('');
+    },
+    openSlip(id) {
+        const r = this.saya.find(x => String(x.id) === String(id));
+        if (!r) return;
+        // sama dengan slip gaji lain: minta kata sandi akun dulu (slip bersifat rahasia)
+        slipGaji._mintaPassword(() => this._modalSlip(r));
+    },
+
+    // =====================================================================
+    //  ADMIN
+    // =====================================================================
+    _periodeSekarang() { const d = new Date(); return String(d.getFullYear() * 100 + d.getMonth() + 1); },
+
+    async renderAdminTab(body) {
+        body.innerHTML = '<div class="sg-card"><i class="fas fa-spinner fa-spin"></i> Memuat data slip outsourcing...</div>';
+        const ok = await this.load(this.periode || this._periodeSekarang());
+        if (!ok) { body.innerHTML = '<div class="sg-card"><div class="sg-alert sg-alert-err">Gagal memuat data slip outsourcing.</div></div>'; return; }
+        this.renderAdmin();
+    },
+
+    async load(periode) {
+        try {
+            const res = await api.getSlipOutsourcingAdmin(periode);
+            if (!res || !res.success) { toast.error(this._e((res && res.error) || 'Gagal memuat data')); return false; }
+            const d = res.data || {};
+            this.periode = d.periode;
+            this.rows = d.rows || [];
+            this.periods = d.periods || [];
+            this.setting = d.setting || {};
+            this.ttdDirty = { ketua: false, bendahara: false };
+            this.dirty = false;
+            return true;
+        } catch (e) {
+            console.error('Gagal memuat slip outsourcing:', e);
+            toast.error('Gagal memuat data slip outsourcing');
+            return false;
+        }
+    },
+
+    _bodyEl() { return document.getElementById('sg-body'); },
+
+    renderAdmin() {
+        const body = this._bodyEl();
+        if (!body) return;
+        this._injectCss();
+        const bulan = parseInt(this.periode.substring(4), 10), tahun = parseInt(this.periode.substring(0, 4), 10);
+        const now = new Date().getFullYear();
+        const ys = []; for (let y = now - 3; y <= now + 1; y++) ys.push(y);
+        if (ys.indexOf(tahun) === -1) ys.push(tahun);
+        const optB = slipGaji.BULAN.map((n, i) => `<option value="${i + 1}"${i + 1 === bulan ? ' selected' : ''}>${n}</option>`).join('');
+        const optT = ys.sort().map(y => `<option value="${y}"${y === tahun ? ' selected' : ''}>${y}</option>`).join('');
+        const s = this.setting || {};
+        body.innerHTML = `
+        <div class="sg-card sg-bar">
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <label>Bulan<select id="so-bulan" onchange="slipOut.gantiPeriode()">${optB}</select></label>
+                <label>Tahun<select id="so-tahun" onchange="slipOut.gantiPeriode()">${optT}</select></label>
+            </div>
+            <div class="sg-bar-actions">
+                <button type="button" class="sg-btn" onclick="slipOut.salinBulanLalu(this)" title="Isi kolom yang masih kosong dengan data bulan sebelumnya"><i class="fas fa-copy"></i> Salin Bulan Lalu</button>
+                <button type="button" class="sg-btn" onclick="slipOut.cetakSemua()"><i class="fas fa-print"></i> Cetak Semua</button>
+                <button type="button" class="sg-btn sg-btn-primary" id="so-simpan" onclick="slipOut.simpan(this)"><i class="fas fa-save"></i> Simpan</button>
+                <button type="button" class="sg-btn sg-btn-primary" onclick="slipOut.kirimSemua(this)"><i class="fas fa-paper-plane"></i> Kirim Semua</button>
+            </div>
+        </div>
+        <div class="sg-alert">Isi komponen gaji tiap karyawan Outsourcing. <b>Jumlah Pendapatan, Jumlah Potongan, dan Diterima dihitung otomatis.</b> Kolom dikosongkan = tidak tampil di slip. Klik <b>Simpan</b> dulu, lalu <b>Kirim</b> supaya slip muncul di menu Slip Gaji karyawan.</div>
+        <div class="sg-card">
+            <h3 class="sg-h3"><i class="fas fa-signature"></i> Penandatangan Slip</h3>
+            <div class="sg-form">
+                <label>Jabatan (kiri)<input type="text" id="so-kj" maxlength="60" value="${this._e(s.ketuaJabatan || 'Ketua')}" oninput="slipOut.onSetting()"></label>
+                <label>Nama (kiri) - Diketahui oleh<input type="text" id="so-kn" maxlength="100" value="${this._e(s.ketuaNama || '')}" oninput="slipOut.onSetting()"></label>
+                <label>Jabatan (kanan)<input type="text" id="so-bj" maxlength="60" value="${this._e(s.bendaharaJabatan || 'Bendahara')}" oninput="slipOut.onSetting()"></label>
+                <label>Nama (kanan) - Dikeluarkan oleh<input type="text" id="so-bn" maxlength="100" value="${this._e(s.bendaharaNama || '')}" oninput="slipOut.onSetting()"></label>
+            </div>
+            <div class="so-ttd-row">
+                ${this._ttdBox('ketua', 'Tanda tangan kiri', s.ketuaTtd)}
+                ${this._ttdBox('bendahara', 'Tanda tangan kanan', s.bendaharaTtd)}
+            </div>
+            <p class="sg-note">Tanda tangan bersifat opsional (gambar PNG/JPG, otomatis diperkecil). Pengaturan ini berlaku untuk bulan ini dan otomatis dipakai bulan berikutnya selama tidak diubah.</p>
+        </div>
+        <div class="sg-card">
+            <div class="sg-search"><i class="fas fa-search"></i><input type="text" placeholder="Cari nama / NIK..." oninput="slipOut.cari(this.value)"></div>
+            <div id="so-info" class="sg-chips"></div>
+            <div class="sg-table-wrap"><table class="sg-table so-table">
+                <thead><tr>
+                    <th>No</th><th>Nama</th>
+                    ${this.PEND.map(x => `<th class="r">${this._e(x[1])}</th>`).join('')}<th class="r so-calc">Jml Pendapatan</th>
+                    ${this.POT.map(x => `<th class="r">${this._e(x[1])}</th>`).join('')}<th class="r so-calc">Jml Potongan</th><th class="r so-calc">Diterima</th>
+                    <th>Status</th><th>Aksi</th>
+                </tr></thead>
+                <tbody id="so-tbody">${this._tbodyHtml('')}</tbody>
+                <tfoot id="so-tfoot"></tfoot>
+            </table></div>
+        </div>`;
+        this._updateTotals();
+        this._updateInfo();
+    },
+
+    _ttdBox(kind, label, img) {
+        const ada = img && /^data:image\/png;base64,/.test(img);
+        return `<div class="so-ttd-box">
+            <div class="so-ttd-lbl">${this._e(label)}</div>
+            <div class="so-ttd-prev" id="so-prev-${kind}">${ada ? `<img src="${this._e(img)}" alt="">` : '<span>Belum ada</span>'}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <label class="sg-btn sg-btn-sm" style="cursor:pointer"><i class="fas fa-upload"></i> Pilih gambar
+                    <input type="file" accept="image/*" style="display:none" onchange="slipOut.pilihTtd('${kind}', this)"></label>
+                <button type="button" class="sg-btn sg-btn-sm" onclick="slipOut.hapusTtd('${kind}')"><i class="fas fa-trash"></i> Hapus</button>
+            </div></div>`;
+    },
+
+    _tbodyHtml(q) {
+        q = String(q || '').toLowerCase().trim();
+        const list = this.rows.filter(r => !q || String(r.nama || '').toLowerCase().includes(q) || String(r.nik || '').toLowerCase().includes(q));
+        if (!list.length) {
+            return `<tr><td colspan="${this.PEND.length + this.POT.length + 7}" class="sg-empty" style="padding:22px">${this.rows.length ? 'Tidak ada hasil pencarian.' : 'Belum ada karyawan berstatus pekerjaan Outsourcing. Atur di Data Karyawan > Edit > Kekaryawanan > Status Pekerjaan.'}</td></tr>`;
+        }
+        const inp = (r, f) => `<td class="r"><input class="so-in" inputmode="numeric" data-uid="${this._e(r.userId)}" data-f="${f}" value="${this._e(this.fmt(r[f]))}"
+            onfocus="slipOut.onFocus(this)" oninput="slipOut.onIn(this)" onblur="slipOut.onBlur(this)"></td>`;
+        return list.map((r, i) => {
+            const h = this._hitung(r);
+            const u = this._e(r.userId);
+            return `<tr data-uid="${u}">
+                <td>${i + 1}</td>
+                <td class="nowrap"><b>${this._e(r.nama)}</b>${r.nonOutsourcing ? ' <span class="sg-chip warn">bukan Outsourcing</span>' : ''}<br><small style="color:#94A3B8">${this._e(r.nik || '')}</small></td>
+                ${this.PEND.map(x => inp(r, x[0])).join('')}<td class="r so-calc" id="so-jp-${u}">${this.fmt(h.jp)}</td>
+                ${this.POT.map(x => inp(r, x[0])).join('')}<td class="r so-calc" id="so-jpot-${u}">${this.fmt(h.jpot)}</td><td class="r so-calc"><b id="so-dt-${u}">${this.fmt(h.diterima)}</b></td>
+                <td id="so-st-${u}">${this._statusChip(r)}</td>
+                <td class="nowrap">
+                    <button type="button" class="sg-btn sg-btn-sm" title="Pratinjau / Cetak" onclick="slipOut.cetakSatu('${u}')"><i class="fas fa-print"></i></button>
+                    <button type="button" class="sg-btn sg-btn-sm" title="${r.status === 'terkirim' ? 'Tarik dari karyawan' : 'Kirim ke karyawan'}" onclick="slipOut.kirimSatu('${u}', ${r.status === 'terkirim' ? 'true' : 'false'}, this)"><i class="fas ${r.status === 'terkirim' ? 'fa-rotate-left' : 'fa-paper-plane'}"></i></button>
+                </td></tr>`;
+        }).join('');
+    },
+
+    _statusChip(r) {
+        if (r.status === 'terkirim') return '<span class="sg-chip ok">Terkirim</span>';
+        return this._adaIsi(r) ? '<span class="sg-chip warn">Belum dikirim</span>' : '<span class="sg-chip">Kosong</span>';
+    },
+
+    cari(q) { const tb = document.getElementById('so-tbody'); if (tb) tb.innerHTML = this._tbodyHtml(q); },
+
+    _row(uid) { return this.rows.find(r => String(r.userId) === String(uid)); },
+
+    onFocus(el) { el.value = String(el.value).replace(/[^\d]/g, ''); },
+    onIn(el) {
+        el.value = el.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+        const r = this._row(el.dataset.uid);
+        if (!r) return;
+        r[el.dataset.f] = el.value === '' ? '' : Number(el.value);
+        this.dirty = true;
+        this._refreshRow(r);
+    },
+    onBlur(el) { el.value = this.fmt(el.value === '' ? '' : Number(el.value)); },
+
+    _refreshRow(r) {
+        const h = this._hitung(r), u = r.userId;
+        const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
+        set('so-jp-' + u, this.fmt(h.jp)); set('so-jpot-' + u, this.fmt(h.jpot)); set('so-dt-' + u, this.fmt(h.diterima));
+        const st = document.getElementById('so-st-' + u); if (st) st.innerHTML = this._statusChip(r);
+        this._updateTotals(); this._updateInfo();
+    },
+
+    _updateTotals() {
+        const tf = document.getElementById('so-tfoot');
+        if (!tf) return;
+        const t = {}; this.FIELDS().forEach(f => { t[f] = 0; });
+        let jp = 0, jpot = 0;
+        this.rows.forEach(r => { this.FIELDS().forEach(f => { t[f] += Number(r[f]) || 0; }); const h = this._hitung(r); jp += h.jp; jpot += h.jpot; });
+        tf.innerHTML = `<tr class="so-total"><td colspan="2" class="r"><b>TOTAL</b></td>
+            ${this.PEND.map(x => `<td class="r">${this.fmt(t[x[0]])}</td>`).join('')}<td class="r">${this.fmt(jp)}</td>
+            ${this.POT.map(x => `<td class="r">${this.fmt(t[x[0]])}</td>`).join('')}<td class="r">${this.fmt(jpot)}</td><td class="r">${this.fmt(jp - jpot)}</td><td></td><td></td></tr>`;
+    },
+
+    _updateInfo() {
+        const el = document.getElementById('so-info');
+        if (!el) return;
+        const isi = this.rows.filter(r => this._adaIsi(r)).length;
+        const kirim = this.rows.filter(r => r.status === 'terkirim').length;
+        el.innerHTML = `<span class="sg-chip">${this.rows.length} karyawan</span><span class="sg-chip warn">${isi} terisi</span><span class="sg-chip ok">${kirim} terkirim</span>${this.dirty ? '<span class="sg-chip" style="background:#FEE2E2;color:#991B1B">Belum disimpan</span>' : ''}`;
+    },
+
+    onSetting() {
+        const v = (id) => ((document.getElementById(id) || {}).value || '');
+        this.setting = Object.assign({}, this.setting, { ketuaJabatan: v('so-kj'), ketuaNama: v('so-kn'), bendaharaJabatan: v('so-bj'), bendaharaNama: v('so-bn') });
+        this.dirty = true; this._updateInfo();
+    },
+
+    // Gambar tanda tangan: dibaca, diperkecil (maks 300x110), disimpan sebagai PNG kecil
+    pilihTtd(kind, input) {
+        const f = input.files && input.files[0];
+        input.value = '';
+        if (!f) return;
+        if (!/^image\//.test(f.type)) { toast.error('File harus berupa gambar'); return; }
+        const rd = new FileReader();
+        rd.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                let w = 300, h = 110;
+                for (let tries = 0; tries < 5; tries++) {
+                    const sc = Math.min(w / img.width, h / img.height, 1);
+                    const cv = document.createElement('canvas');
+                    cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc));
+                    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+                    const url = cv.toDataURL('image/png');
+                    if (url.length <= 28000) { this._setTtd(kind, url); return; }
+                    w = Math.round(w * 0.7); h = Math.round(h * 0.7);
+                }
+                toast.error('Gambar terlalu detail. Gunakan gambar tanda tangan yang lebih sederhana.');
+            };
+            img.onerror = () => toast.error('Gambar tidak dapat dibaca');
+            img.src = String(rd.result);
+        };
+        rd.readAsDataURL(f);
+    },
+    _setTtd(kind, url) {
+        this.setting = Object.assign({}, this.setting, kind === 'ketua' ? { ketuaTtd: url } : { bendaharaTtd: url });
+        this.ttdDirty[kind] = true; this.dirty = true;
+        const p = document.getElementById('so-prev-' + kind);
+        if (p) p.innerHTML = url ? `<img src="${this._e(url)}" alt="">` : '<span>Belum ada</span>';
+        this._updateInfo();
+    },
+    hapusTtd(kind) { this._setTtd(kind, ''); },
+
+    async gantiPeriode() {
+        const b = (document.getElementById('so-bulan') || {}).value, t = (document.getElementById('so-tahun') || {}).value;
+        const baru = String(Number(t) * 100 + Number(b));
+        if (baru === this.periode) return;
+        if (this.dirty && !confirm('Ada perubahan yang belum disimpan. Pindah periode dan buang perubahan?')) {
+            const lama = this.periode;
+            const sb = document.getElementById('so-bulan'), st = document.getElementById('so-tahun');
+            if (sb) sb.value = String(parseInt(lama.substring(4), 10)); if (st) st.value = lama.substring(0, 4);
+            return;
+        }
+        const body = this._bodyEl();
+        if (body) body.innerHTML = '<div class="sg-card"><i class="fas fa-spinner fa-spin"></i> Memuat...</div>';
+        if (await this.load(baru)) this.renderAdmin();
+        else { this.periode = ''; if (await this.load(this._periodeSekarang())) this.renderAdmin(); }
+    },
+
+    async salinBulanLalu(btn) {
+        const bulan = parseInt(this.periode.substring(4), 10), tahun = parseInt(this.periode.substring(0, 4), 10);
+        const prev = String(bulan === 1 ? (tahun - 1) * 100 + 12 : tahun * 100 + bulan - 1);
+        const lama = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyalin...'; }
+        try {
+            const res = await api.getSlipOutsourcingAdmin(prev);
+            if (!res || !res.success) { toast.error(this._e((res && res.error) || 'Gagal memuat bulan lalu')); return; }
+            const byUid = {}; (res.data.rows || []).forEach(r => { byUid[String(r.userId)] = r; });
+            let n = 0;
+            this.rows.forEach(r => {
+                const p = byUid[String(r.userId)];
+                if (!p || !this._adaIsi(p)) return;
+                let ubah = false;
+                this.FIELDS().forEach(f => { if ((r[f] === '' || r[f] === null || r[f] === undefined) && p[f] !== '' && p[f] !== undefined) { r[f] = p[f]; ubah = true; } });
+                if (ubah) n++;
+            });
+            if (!n) { toast.info('Tidak ada kolom kosong yang bisa diisi dari ' + this.labelPeriode(prev)); return; }
+            this.dirty = true;
+            const q = (document.querySelector('#slip-gaji-root .sg-search input') || {}).value || '';
+            const tb = document.getElementById('so-tbody'); if (tb) tb.innerHTML = this._tbodyHtml(q);
+            this._updateTotals(); this._updateInfo();
+            toast.success(`${n} karyawan diisi dari ${this.labelPeriode(prev)}. Periksa lalu klik Simpan.`);
+        } catch (e) {
+            console.error(e); toast.error('Gagal menyalin dari bulan lalu');
+        } finally {
+            if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = lama; }
+        }
+    },
+
+    async simpan(btn) {
+        if (this.busy) return false;
+        this.busy = true;
+        const lama = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...'; }
+        let ok = false;
+        try {
+            const s = this.setting || {};
+            const setting = { ketuaJabatan: s.ketuaJabatan || 'Ketua', ketuaNama: s.ketuaNama || '', bendaharaJabatan: s.bendaharaJabatan || 'Bendahara', bendaharaNama: s.bendaharaNama || '' };
+            if (this.ttdDirty.ketua) setting.ketuaTtd = s.ketuaTtd || '';
+            if (this.ttdDirty.bendahara) setting.bendaharaTtd = s.bendaharaTtd || '';
+            const f = this.FIELDS();
+            const res = await api.saveSlipOutsourcing({
+                periode: this.periode,
+                rows: this.rows.map(r => { const o = { userId: r.userId }; f.forEach(k => { o[k] = r[k]; }); return o; }),
+                setting
+            });
+            if (res && res.success) {
+                toast.success('Data slip outsourcing tersimpan');
+                ok = await this.load(this.periode);
+                if (ok) this.renderAdmin();
+            } else {
+                toast.error(this._e((res && res.error) || 'Gagal menyimpan'));
+            }
+        } catch (e) {
+            console.error(e); toast.error('Gagal menyimpan data slip');
+        } finally {
+            this.busy = false;
+            if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = lama; }
+        }
+        return ok;
+    },
+
+    async _kirimApi(payload, btn) {
+        if (this.dirty) { const ok = await this.simpan(null); if (!ok) return false; }
+        if (this.busy) return false;
+        this.busy = true;
+        const lama = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>'; }
+        let ok = false;
+        try {
+            const res = await api.kirimSlipOutsourcing(Object.assign({ periode: this.periode }, payload));
+            if (res && res.success) {
+                const d = res.data || {};
+                toast.success(payload.tarik ? `${d.diproses || 0} slip ditarik dari karyawan.` : `${d.diproses || 0} slip terkirim ke karyawan.${d.dilewati ? ' ' + d.dilewati + ' slip kosong dilewati.' : ''}`);
+                ok = true;
+                if (await this.load(this.periode)) this.renderAdmin();
+            } else {
+                toast.error(this._e((res && res.error) || 'Gagal mengirim slip'));
+            }
+        } catch (e) {
+            console.error(e); toast.error('Gagal mengirim slip');
+        } finally {
+            this.busy = false;
+            if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = lama; }
+        }
+        return ok;
+    },
+
+    kirimSatu(uid, tarik, btn) { return this._kirimApi({ userIds: [uid], tarik: !!tarik }, btn); },
+
+    kirimSemua(btn) {
+        const n = this.rows.filter(r => this._adaIsi(r)).length;
+        if (!n) { toast.warning('Belum ada data gaji yang terisi untuk dikirim'); return; }
+        slipGaji._askConfirm({
+            title: 'Kirim ke Semua Karyawan?', tone: 'primary', icon: 'fa-paper-plane', okLabel: 'Kirim Semua', loadingLabel: 'Mengirim...',
+            msgHtml: `Slip gaji Outsourcing <b>${this._e(this.labelPeriode(this.periode))}</b> (${n} karyawan yang terisi) akan dikirim.<br>Slip langsung muncul di menu Slip Gaji masing-masing karyawan.`,
+            action: () => this._kirimApi({ semua: true }, btn)
+        });
+    },
+
+    _withMeta(r) { return Object.assign({}, r, { periode: this.periode, setting: this.setting }); },
+
+    cetakSatu(uid) {
+        const r = this._row(uid);
+        if (!r) return;
+        if (!this._adaIsi(r)) { toast.warning('Data gaji karyawan ini masih kosong'); return; }
+        this._injectCss();
+        this._modalSlip(this._withMeta(r));
+    },
+
+    cetakSemua() {
+        const list = this.rows.filter(r => this._adaIsi(r));
+        if (!list.length) { toast.warning('Belum ada data gaji yang terisi untuk dicetak'); return; }
+        this._cetak(list.map(r => this.slipHtml(this._withMeta(r))).join(''), `Slip Gaji Outsourcing ${this.labelPeriode(this.periode)}`);
+    }
+};
+window.slipOut = slipOut;
 
 window.slipGaji = slipGaji;
 window.initSlipGaji = () => { slipGaji.init(); };
