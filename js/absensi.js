@@ -1276,6 +1276,13 @@ const absensi = {
             });
         }
 
+        // [PERBAIKAN 2026-12-21] Satu sumber hitungan dengan Rekap Absensi admin: jumlah sel Masuk/Istirahat/Kembali
+        // berlabel "Terlambat" (lihat hitungTerlambatSesi() di session-status.js), supaya badge SELALU sama dengan yang tampil di tabel.
+        {
+            const tlLabel = (typeof hitungTerlambatSesi === 'function') ? hitungTerlambatSesi(shiftCfgForLate, rows, false) : null;
+            if (tlLabel !== null) totalTerlambat = tlLabel;
+        }
+
         // [TAMBAHAN] "Tidak Hadir" - sesi yang otomatis ditandai literal
         // teks ini oleh backend saat masih kosong lewat batas waktu (lihat
         // Attendance.gs) - dihitung per KEJADIAN sesi, sama pola dengan
