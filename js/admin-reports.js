@@ -1167,6 +1167,8 @@ const adminReports = {
             const r = await api.getJadwalWajibRekap(from, to);
             if (r && r.success !== false && r.data && r.data.byUser) {
                 this._jadwalWajib = r.data.byUser;
+                this._jadwalSesi = r.data.sesi || {};
+                this._jadwalHariIni = r.data.today || '';
                 this._jadwalWajibKey = key;
                 // Hanya gambar ulang bila filter belum berganti selama menunggu.
                 const now = this._attendanceFetchRange();
@@ -1189,7 +1191,24 @@ const adminReports = {
             if (dateFrom && d < dateFrom) return false;
             if (dateTo && d > dateTo) return false;
             return true;
-        }).map(d => ({ date: d, shift: emp.shift || '', _syntheticTidakHadir: true }));
+        }).map(d => ({ date: d, shift: emp.shift || '', _syntheticTidakHadir: true, _belumAbsen: d === this._jadwalHariIni }));
+    },
+
+    // Keterangan jadwal jaga di bawah tanggal (khusus karyawan berjadwal jaga: Operator/SATPAM/SPAM/TRD):
+    // "Jadwal: Pagi" bila tanggal itu terjadwal, "Di luar jadwal jaga" bila ia absen di tanggal yang tidak terjadwal.
+    _jadwalChipHtml(emp, date) {
+        const sesiEmp = this._jadwalSesi && this._jadwalSesi[String(emp.id)];
+        if (!sesiEmp || !date) return '';
+        const nama = k => String(k).replace(/(^|[\s_-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+        if (sesiEmp[date]) {
+            const label = sesiEmp[date].split(',').map(nama).join(' + ');
+            return `<br><small style="color:#4338CA;font-weight:600;font-size:0.68rem;"><i class="fas fa-calendar-check"></i> Jadwal: ${label}</small>`;
+        }
+        const bln = date.substring(0, 7);
+        if (Object.keys(sesiEmp).some(d => d.startsWith(bln))) {
+            return '<br><small style="color:#B45309;font-weight:600;font-size:0.68rem;"><i class="fas fa-triangle-exclamation"></i> Di luar jadwal jaga</small>';
+        }
+        return '';
     },
 
     // PERBAIKAN PERFORMA: kelompokkan rawAttendance per userId SEKALI (bukan
@@ -1329,8 +1348,8 @@ const adminReports = {
             rows = [...rows, ...pendingIzinRows];
             // [TAMBAHAN 21 Desember 2026] Hari wajib absen menurut jadwal yang tidak ada absennya = Tidak Hadir.
             const tidakHadirRows = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
-            totalTidakHadir += tidakHadirRows.length;
-            totalHari += tidakHadirRows.length;
+            totalTidakHadir += tidakHadirRows.filter(r => !r._belumAbsen).length;
+            totalHari += tidakHadirRows.filter(r => !r._belumAbsen).length;
             rows = [...rows, ...tidakHadirRows];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -1383,13 +1402,13 @@ const adminReports = {
                     if (row._syntheticTidakHadir) {
                         html += `
                             <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
-                                <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}</td>
+                                <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}${this._jadwalChipHtml(emp, row.date)}</td>
                                 <td style="padding:10px 12px;font-size:0.82rem;">${emp.shift || '-'}</td>
                                 <td colspan="4" style="padding:10px 12px;text-align:center;">
-                                    <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
-                                        <i class="fas fa-user-xmark"></i> Tidak Hadir
+                                    <span style="background:${row._belumAbsen ? '#FEF3C7' : '#FEE2E2'};color:${row._belumAbsen ? '#92400E' : '#B91C1C'};padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
+                                        <i class="fas ${row._belumAbsen ? 'fa-clock' : 'fa-user-xmark'}"></i> ${row._belumAbsen ? 'Belum absen' : 'Tidak Hadir'}
                                     </span>
-                                    <br><small style="color:#B91C1C;font-weight:600;font-size:0.7rem;">Terjadwal, tidak ada absen</small>
+                                    <br><small style="color:${row._belumAbsen ? '#92400E' : '#B91C1C'};font-weight:600;font-size:0.7rem;">${row._belumAbsen ? 'Terjadwal hari ini' : 'Terjadwal, tidak ada absen'}</small>
                                 </td>
                                 <td style="padding:10px 12px;">–</td>
                                 <td style="padding:10px 12px;">–</td>
@@ -1544,7 +1563,7 @@ const adminReports = {
 
                     html += `
                         <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
-                            <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}${dinasLuarBadge}</td>
+                            <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}${dinasLuarBadge}${this._jadwalChipHtml(emp, row.date)}</td>
                             <td style="padding:10px 12px;font-size:0.82rem;">${row.shift || '-'}</td>
                             <td style="padding:10px 12px;font-weight:600;color:#10b981;">${row.clockIn || '–'}${sessionStatusHtml('clockIn', row.clockIn)}${sessionGps('clockInLocation')}${oorBadge('clockIn')}${oowBadge('clockIn')}${this._reAbsenBadge(row, 'clockIn')}</td>
                             <td style="padding:10px 12px;color:var(--text-muted);">${row.breakStart || '–'}${sessionStatusHtml('breakStart', row.breakStart)}${sessionGps('breakStartLocation')}${oorBadge('breakStart')}${oowBadge('breakStart')}${this._reAbsenBadge(row, 'breakStart')}</td>
@@ -1721,8 +1740,8 @@ const adminReports = {
             const pendingIzinRowsM = this._buildPendingIzinRowsForEmployee(emp.id, month);
             rows = [...rows, ...pendingIzinRowsM];
             const tidakHadirRowsM = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
-            totalTidakHadir += tidakHadirRowsM.length;
-            totalHari += tidakHadirRowsM.length;
+            totalTidakHadir += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
+            totalHari += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
             rows = [...rows, ...tidakHadirRowsM];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -1759,11 +1778,11 @@ const adminReports = {
                     if (row._syntheticTidakHadir) {
                         html += `
                             <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
-                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px;">${dateStr}</div>
-                                <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
-                                    <i class="fas fa-user-xmark"></i> Tidak Hadir
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px;">${dateStr}${this._jadwalChipHtml(emp, row.date)}</div>
+                                <span style="background:${row._belumAbsen ? '#FEF3C7' : '#FEE2E2'};color:${row._belumAbsen ? '#92400E' : '#B91C1C'};padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
+                                    <i class="fas ${row._belumAbsen ? 'fa-clock' : 'fa-user-xmark'}"></i> ${row._belumAbsen ? 'Belum absen' : 'Tidak Hadir'}
                                 </span>
-                                <br><small style="color:#B91C1C;font-weight:600;font-size:0.7rem;">Terjadwal, tidak ada absen</small>
+                                <br><small style="color:${row._belumAbsen ? '#92400E' : '#B91C1C'};font-weight:600;font-size:0.7rem;">${row._belumAbsen ? 'Terjadwal hari ini' : 'Terjadwal, tidak ada absen'}</small>
                             </div>
                         `;
                         return;
@@ -1885,7 +1904,7 @@ const adminReports = {
                     html += `
                         <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                                <span style="font-weight:600;font-size:0.85rem;">${dateStr}</span>
+                                <span style="font-weight:600;font-size:0.85rem;">${dateStr}${this._jadwalChipHtml(emp, row.date)}</span>
                                 <span>${dinasLuarBadgeM}</span>
                             </div>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;">
