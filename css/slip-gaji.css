@@ -129,3 +129,18 @@
 .sg-pop-sub{flex-basis:100%;font-size:.7rem;color:#94A3B8}
 .sg-pop-tag{font-size:.62rem;font-weight:800;background:#DCFCE7;color:#15803D;border-radius:99px;padding:1px 7px}
 .sg-pop-empty{padding:18px;text-align:center;font-size:.82rem;color:#94A3B8}
+
+/* [BARU] Slip Outsourcing (format Koperasi) - tab admin; lembar slipnya diberi gaya lewat slipOut._slipCss() di js/slip-gaji.js */
+.so-table th { font-size: .74rem; }
+.so-table td { padding: 6px 8px; }
+.so-table .so-calc { background: rgba(245, 158, 11, .08); font-variant-numeric: tabular-nums; }
+.so-table th.so-calc { background: #B45309; }
+.so-in { width: 98px; padding: 6px 8px; border: 1.5px solid var(--border-color, #e5e7eb); border-radius: 8px; text-align: right; font-family: inherit; font-size: .84rem;
+    background: var(--color-white, #fff); color: inherit; outline: none; font-variant-numeric: tabular-nums; }
+.so-in:focus { border-color: #F59E0B; box-shadow: 0 0 0 3px rgba(245, 158, 11, .14); }
+.so-total td { background: #FEF3C7; font-weight: 700; border-top: 2px solid #F59E0B; }
+.so-ttd-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.so-ttd-box { flex: 1; min-width: 210px; border: 1.5px dashed var(--border-color, #d1d5db); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.so-ttd-lbl { font-size: .78rem; font-weight: 600; color: var(--text-muted, #6b7280); }
+.so-ttd-prev { height: 70px; display: flex; align-items: center; justify-content: center; background: #F8FAFC; border-radius: 8px; color: #94A3B8; font-size: .8rem; }
+.so-ttd-prev img { max-height: 62px; max-width: 100%; object-fit: contain; }
