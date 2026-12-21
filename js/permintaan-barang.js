@@ -83,7 +83,7 @@ const permintaanBarang = {
     },
 
     setTab(t) {
-        if (t !== 'baru') this.editing = null;
+        if (t !== 'baru') { this.editing = null; this._submitBase = null; }
         this.tab = t;
         this.render();
         if (t === 'baru') this._initForm();
@@ -356,6 +356,7 @@ const permintaanBarang = {
         return d;
     },
     _drafHapus() {
+        this._submitBase = null; // form dibatalkan/selesai -> pengiriman berikutnya memakai token baru
         clearTimeout(this._drafTimer);
         const key = this._drafKey();
         if (key) storage.remove(key);
@@ -726,21 +727,33 @@ const permintaanBarang = {
         const btn = document.getElementById('pb-submit');
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mengirim...'; }
         try {
+            // [TAMBAHAN 21 Des 2026] Token anti-ganda: sama untuk percobaan ulang dengan isi yang sama, jadi server
+            // tidak membuat permintaan baru bila pengiriman sebelumnya ternyata sudah tersimpan (koneksi lambat).
+            if (!this._submitBase) this._submitBase = 'pb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            const _isi = JSON.stringify([keperluan, items.map(i => [i.nama, i.jumlah, i.satuan, i.spesifikasi, i.keterangan, (i.fotos || []).length])]);
+            let _h = 5381; for (let k = 0; k < _isi.length; k++) { _h = ((_h << 5) + _h + _isi.charCodeAt(k)) | 0; }
             const payload = {
                 keperluan, items, ttdPemohon,
                 subBidang: document.getElementById('pb-subBidang').value.trim(),
-                wilayah: document.getElementById('pb-wilayah').value.trim()
+                wilayah: document.getElementById('pb-wilayah').value.trim(),
+                clientToken: this._submitBase + '-' + (_h >>> 0).toString(36)
             };
             const res = this.editing
                 ? await api.ajukanUlangPermintaanBarang({ ...payload, id: this.editing.id })
                 : await api.buatPermintaanBarang(payload);
-            if (!res || !res.success) throw new Error((res && res.error) || 'Gagal mengirim permintaan');
+            if (!res || !res.success) {
+                // Timeout/koneksi: server mungkin SUDAH menyimpan walau balasannya tidak sampai. Kirim ulang aman (token sama).
+                if (res && res.userMessage) throw new Error(res.userMessage + ' Permintaan Anda mungkin sudah terkirim - cek tab "Permintaan Saya"; menekan Kirim lagi tidak akan membuat permintaan ganda.');
+                throw new Error((res && res.error) || 'Gagal mengirim permintaan');
+            }
             toast.success(res.message || 'Permintaan berhasil dibuat.');
+            this._submitBase = null;
             this._drafHapus();
             this.editing = null;
             this.katalog = [];
             this.tab = 'saya';
-            await this.init();
+            // Permintaan SUDAH tersimpan di titik ini - kegagalan memuat ulang daftar tidak boleh tampil sebagai "gagal kirim".
+            try { await this.init(); } catch (e2) { console.error('Gagal memuat ulang daftar permintaan:', e2); }
         } catch (e) {
             toast.error(e.message || 'Gagal mengirim permintaan');
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> ' + (this.editing ? 'Ajukan Kembali' : 'Kirim Permintaan'); }
