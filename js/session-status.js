@@ -477,20 +477,22 @@ const PotonganAbsensi = {
         return !!emp && /^trd\b/i.test(String(emp.shift || '').trim());
     },
 
-    // [TAMBAHAN] TRD: sesi Pulang yang kosong (strip) dianggap "Tidak Hadir" bila di hari berikutnya
-    // karyawan itu sudah absen Masuk. Hanya tampilan/hitungan (data asli tidak diubah; baris disalin).
+    // [TAMBAHAN] SEMUA karyawan: sesi Pulang yang kosong (strip) dianggap "Tidak Hadir" bila di hari berikutnya
+    // karyawan itu sudah absen Masuk. TRD: cukup Masuk hari berikutnya; shift lain (mis. Operator/Jaga Malam yang
+    // Pulang-nya jatuh di pagi hari berikutnya): Masuk baru dianggap bukti bila minimal 2 hari sesudahnya. Hanya tampilan/hitungan (data asli tidak diubah; baris disalin).
     // rows = baris absensi SATU karyawan (urutan bebas). Mengembalikan array baru.
     tandaiPulangTRD(rows) {
         if (!Array.isArray(rows) || rows.length < 2) return rows;
         const waktu = v => /^\d{1,2}[:.]\d{2}/.test(String(v || '').trim());
         const trd = r => r && /^trd\b/i.test(String(r.shift || '').trim());
+        const tambah = (d, n) => { const t = new Date(String(d) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().substring(0, 10); };
         let masukTerakhir = '';
-        rows.forEach(r => { if (trd(r) && waktu(r.clockIn) && String(r.date || '') > masukTerakhir) masukTerakhir = String(r.date); });
+        rows.forEach(r => { if (r && !r._syntheticTidakHadir && waktu(r.clockIn) && String(r.date || '') > masukTerakhir) masukTerakhir = String(r.date); });
         if (!masukTerakhir) return rows;
         return rows.map(r => {
-            if (!trd(r) || r._syntheticTidakHadir || String(r.clockOut || '').trim()) return r;
-            if (!waktu(r.clockIn)) return r;
-            if (!(masukTerakhir > String(r.date || ''))) return r;
+            if (!r || r._syntheticTidakHadir || String(r.clockOut || '').trim()) return r;
+            if (!waktu(r.clockIn) || !/^\d{4}-\d{2}-\d{2}/.test(String(r.date || ''))) return r;
+            if (masukTerakhir < tambah(String(r.date).substring(0, 10), trd(r) ? 1 : 2)) return r;
             return Object.assign({}, r, { clockOut: 'Tidak Hadir' });
         });
     },
