@@ -1027,6 +1027,7 @@ const absensi = {
                 console.error('Gagal memuat Riwayat Absensi:', result.error);
                 toast.error(result.userMessage || 'Gagal memuat Riwayat Absensi. Coba muat ulang halaman.');
                 this._historyData = [];
+                this._historyOk = false;
                 this._populateHistoryMonthFilter();
                 this.renderHistory(this._getHistoryForSelectedMonth());
                 this.renderHistoryStats(this._getHistoryForSelectedMonth());
@@ -1034,6 +1035,8 @@ const absensi = {
             }
             this._historyData = (typeof PotonganAbsensi !== 'undefined') ? PotonganAbsensi.tandaiPulangTRD(result.data || []) : (result.data || []);
             this._historyHasMore = !loadedAll && !!result.hasMore;
+            this._historyOk = true;
+            this._jadwalSaya = {}; // muat ulang jadwal tiap riwayat disegarkan
 
             // [TAMBAHAN 7 Okt 2026] Tampilkan tabel SEGERA begitu riwayat siap -
             // jangan menunggu getIzin & getOutOfWilayahReportsForUser (masih lewat
@@ -1229,7 +1232,9 @@ const absensi = {
         // ini selesai dimuat).
         let totalTerlambat = rows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length;
         let totalHadir = rows.filter(r => ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase())).length;
-        const totalHari = rows.length;
+        const tidakHadirRows = this._buildTidakHadirRows(rows);
+        const hariTidakHadir = tidakHadirRows.filter(r => !r._belumAbsen).length;
+        const totalHari = rows.length + hariTidakHadir;
 
         // "Hadir Terlambat" - beda dari "Terlambat" di atas (yang cuma
         // merefleksikan status keseluruhan hari, pada praktiknya cuma
@@ -1311,13 +1316,16 @@ const absensi = {
             if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
         });
 
+        totalTidakHadir += hariTidakHadir;
+
         el.innerHTML = `
             <span style="background:#d1fae5;color:#065f46;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir: ${totalHadir}</span>
             <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-weight:500;">Terlambat: ${totalTerlambat}</span>
             <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
             <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
             <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
-            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir, rows)}
+            ${this._kuotaSayaBadgesHtml()}
+            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir, [...rows, ...tidakHadirRows])}
             ${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<div style="flex-basis:100%;"><span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span></div>' : ''}
         `;
     },
@@ -1334,12 +1342,15 @@ const absensi = {
         Promise.all([
             api.getKaryawanDetail(id).catch(() => null),
             this._getIzinDataOnce(id).catch(() => null),
-            api.getIzinHarianBalance(id).catch(() => null)
-        ]).then(([det, izin, bal]) => {
+            api.getIzinHarianBalance(id).catch(() => null),
+            api.getLeaveBalance(id).catch(() => null)
+        ]).then(([det, izin, bal, cuti]) => {
             this._potonganCtx = {
                 id,
                 emp: (det && det.success && det.data) ? det.data : { jabatan: user.jabatan, role: user.role, shift: user.shift },
                 izin: (izin && izin.success) ? (izin.data || []) : [],
+                cuti: (cuti && cuti.success) ? cuti.data : null,
+                izinSaldo: (bal && bal.success) ? bal.data : null,
                 kuota: (bal && bal.success && bal.data && Number.isFinite(Number(bal.data.kuota))) ? Number(bal.data.kuota) : 2
             };
             this.renderHistoryStats(this._getHistoryForSelectedMonth());
@@ -1361,6 +1372,48 @@ const absensi = {
             keluarKantor: PotonganAbsensi.sesiKeluarKantor(rows, cek),
             izinLebih: PotonganAbsensi.izinLebih(c.izin, c.id, c.kuota, cek)
         }, rows, cek, this._shiftTypesConfigFullCache));
+    },
+
+    // Baris "Tidak Hadir" / "Belum absen" dari jadwal wajib - sumber & aturan sama dengan Rekap Absensi admin.
+    _buildTidakHadirRows(historyData) {
+        const user = auth.getCurrentUser();
+        const month = document.getElementById('attendance-history-month')?.value || '';
+        if (!user || !month || !this._historyOk) return [];
+        // Bulan yang riwayatnya belum termuat penuh dilewati, supaya tidak salah dianggap Tidak Hadir.
+        const awal = (this._historyData || []).map(r => String(r.date || '')).filter(Boolean).sort()[0] || '';
+        if (this._historyHasMore && month <= awal.substring(0, 7)) return [];
+        const id = String(user.employeeId || user.id);
+        const key = id + '|' + month;
+        if (!this._jadwalSaya) this._jadwalSaya = {};
+        const data = this._jadwalSaya[key];
+        if (data === undefined) {
+            this._jadwalSaya[key] = null; // sedang dimuat
+            const [y, m] = month.split('-').map(Number);
+            const akhir = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+            api.getJadwalWajibRekap(`${month}-01`, akhir).then(res => {
+                if (!res || res.success === false || !res.data || !res.data.byUser) { delete this._jadwalSaya[key]; return; }
+                this._jadwalSaya[key] = { wajib: res.data.byUser[id] || [], today: res.data.today || '' };
+                this.renderHistory(this._getHistoryForSelectedMonth());
+                this.renderHistoryStats(this._getHistoryForSelectedMonth());
+            }).catch(() => { delete this._jadwalSaya[key]; });
+            return [];
+        }
+        if (!data) return [];
+        const ada = new Set([...(historyData || []), ...this._buildSyntheticPendingIzinRows(historyData || [], month)].map(r => r.date));
+        return data.wajib.filter(d => d.startsWith(month) && !ada.has(d))
+            .map(d => ({ date: d, shift: user.shift || '', _syntheticTidakHadir: true, _belumAbsen: d === data.today }));
+    },
+
+    // Badge Sisa Cuti & Sisa Izin, tampilannya sama dengan admin.
+    _kuotaSayaBadgesHtml() {
+        const c = this._potonganCtx;
+        if (!c) return '';
+        const mk = (ic, label, q) => {
+            if (!q) return '';
+            const habis = q.sisa <= 0;
+            return `<span title="Terpakai ${q.terpakai} dari ${q.kuota} hari tahun ini" style="background:${habis ? '#FEE2E2' : '#CCFBF1'};color:${habis ? '#B91C1C' : '#0F766E'};padding:3px 10px;border-radius:20px;font-weight:500;"><i class="fas ${ic}" style="margin-right:4px;"></i>${label}: ${q.sisa}/${q.kuota}</span>`;
+        };
+        return mk('fa-umbrella-beach', 'Sisa Cuti', c.cuti) + mk('fa-file-alt', 'Sisa Izin', c.izinSaldo);
     },
 
     _getHistoryForSelectedMonth() {
@@ -1527,7 +1580,8 @@ const absensi = {
 
     const liburRows = this._buildSyntheticLiburRows(historyData, selectedMonth, shiftTypesConfigFull, holidayDatesForYear);
     const pendingIzinRows = this._buildSyntheticPendingIzinRows(historyData, selectedMonth);
-    const combinedData = [...historyData, ...liburRows, ...pendingIzinRows].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const tidakHadirRows = this._buildTidakHadirRows(historyData);
+    const combinedData = [...historyData, ...liburRows, ...pendingIzinRows, ...tidakHadirRows].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
     if (combinedData.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6"><div class="history-empty"><i class="fas fa-calendar-day"></i><span>Belum ada riwayat absensi di bulan ini.</span></div></td></tr>';
@@ -1547,6 +1601,26 @@ const absensi = {
             : '';
         const dateStr = (y && m && d) ? `<span class="hist-day">${hariNama}</span> ${d} ${months[parseInt(m)-1]} ${y}` : '-';
         const isToday = todayYMD && record.date === todayYMD;
+
+        // Hari terjadwal tanpa absen (lihat _buildTidakHadirRows).
+        if (record._syntheticTidakHadir) {
+            let isi;
+            if (record._belumAbsen) {
+                isi = '<td colspan="4" style="text-align:center;"><span style="background:#FEF3C7;color:#92400E;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;"><i class="fas fa-clock"></i> Belum absen</span></td>';
+            } else {
+                // TRD & Operator 24 Jam hanya sesi Masuk & Pulang.
+                const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(String(record.shift || '').trim());
+                const badge = '<span style="display:inline-block;white-space:nowrap;background:#FEE2E2;color:#B91C1C;padding:4px 10px;border-radius:20px;font-weight:600;font-size:0.72rem;"><i class="fas fa-user-xmark"></i> Tidak Hadir</span>';
+                isi = [0, 1, 2, 3].map(i => `<td>${duaSesi && (i === 1 || i === 2) ? '–' : badge}</td>`).join('');
+            }
+            return `
+                <tr${isToday ? ' class="row-today"' : ''}>
+                    <td>${dateStr}${isToday ? '<span class="today-tag">Hari Ini</span>' : ''}</td>
+                    <td style="font-size:0.82rem;">${this._formatShiftDisplay(record.shift)}</td>
+                    ${isi}
+                </tr>
+            `;
+        }
 
         // Baris SEMU libur/tanggal merah (lihat _buildSyntheticLiburRows di
         // atas) - tampilkan badge tunggal merentang 4 kolom sesi, bukan jam
