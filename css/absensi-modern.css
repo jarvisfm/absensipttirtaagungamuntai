@@ -299,3 +299,17 @@ body:has(#page-dashboard .welcome-card.evening) #page-absensi {
     font-size: .68rem !important;
     border-radius: 10px !important;
 }
+
+/* ---------- Kartu Shift: bubble transparan, dirapikan ---------- */
+#page-absensi .absensi-header .shift-info { gap: 10px; }
+#page-absensi .absensi-header .shift-info .shift-label { margin: 0; }
+#page-absensi .absensi-header .shift-info .shift-time { padding: 8px 18px 8px 14px; font-variant-numeric: tabular-nums; }
+#page-absensi .absensi-header .shift-info .shift-next {
+    width: 100%; max-width: 420px; box-sizing: border-box; justify-content: flex-start; gap: 12px;
+    margin-top: 4px; padding: 10px 14px 10px 10px; border-radius: 20px;
+}
+#page-absensi .shift-next .sn-ic { width: 40px; height: 40px; border-radius: 14px; }
+#page-absensi .shift-next .sn-txt { align-items: flex-start; text-align: left; }
+#page-absensi .shift-next .sn-title { text-align: left; font-size: .8rem; }
+#page-absensi .absensi-header .current-datetime { padding: 18px; border-radius: 24px; }
+#page-absensi .absensi-header .current-datetime .live-clock { font-size: clamp(2.4rem, 11vw, 3rem); }
