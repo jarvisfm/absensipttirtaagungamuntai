@@ -1285,8 +1285,9 @@ const adminReports = {
             // Total hari (sama seperti renderHistoryStats di absensi.js).
             // (26 September 2026) + jumlah kejadian Istirahat/Kembali berlabel
             // "Terlambat" - lihat countBreakSessionsVeryLate() di session-status.js.
-            const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
-                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
+            // [PERBAIKAN 2026-12-21] hitung dari LABEL sesi yang tampil di tabel (bukan r.status yang beku) - lihat hitungTerlambatSesi() di session-status.js
+            const totalTerlambat = (typeof hitungTerlambatSesi === 'function' ? hitungTerlambatSesi(this.shiftTypesConfigFull, rows, false) : null) ?? (rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
+                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0));
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
             let totalHari = rows.length;
 
@@ -1698,8 +1699,9 @@ const adminReports = {
             // ASLI (sebelum baris pending izin semu digabung di bawah).
             // (26 September 2026) + jumlah kejadian Istirahat/Kembali berlabel
             // "Terlambat" - lihat countBreakSessionsVeryLate() di session-status.js.
-            const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
-                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
+            // [PERBAIKAN 2026-12-21] hitung dari LABEL sesi yang tampil di tabel (bukan r.status yang beku) - lihat hitungTerlambatSesi() di session-status.js
+            const totalTerlambat = (typeof hitungTerlambatSesi === 'function' ? hitungTerlambatSesi(this.shiftTypesConfigFull, rows, false) : null) ?? (rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
+                + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0));
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
             let totalHari = rows.length;
 
@@ -2792,8 +2794,9 @@ const adminReports = {
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             // Hitungan ringkasan - aturan SAMA dengan badge di layar.
-            const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
-                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(cfg, rows) : 0);
+            // [PERBAIKAN 2026-12-21] hitung dari LABEL sesi (sama dgn badge di layar) - lihat hitungTerlambatSesi() di session-status.js
+            const totalTerlambat = (typeof hitungTerlambatSesi === 'function' ? hitungTerlambatSesi(cfg, rows, this._rekapAbaikanIstirahat(emp)) : null) ?? (rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(cfg, rows) : 0));
             const SESI_HITUNG = this._rekapSesiFields(emp); // TRD: hanya Masuk & Pulang
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
             let totalHadirTerlambat = 0;
@@ -3221,8 +3224,9 @@ const adminReports = {
             attRows = this._applyAttendanceDateFilters(attRows, month, dateFrom, dateTo);
             // (26 September 2026) + Istirahat/Kembali berlabel "Terlambat" - lihat
             // countBreakSessionsVeryLate() di session-status.js (sama dgn badge).
-            const terlambat = attRows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
-                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, attRows) : 0);
+            // [PERBAIKAN 2026-12-21] hitung dari LABEL sesi (sama dgn badge di layar) - lihat hitungTerlambatSesi() di session-status.js
+            const terlambat = (typeof hitungTerlambatSesi === 'function' ? hitungTerlambatSesi(this.shiftTypesConfigFull, attRows, this._rekapAbaikanIstirahat(emp)) : null) ?? (attRows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, attRows) : 0));
 
             const hadirDasar = attRows.filter(r => ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase())).length;
             // [TAMBAHAN] Sesi yang ditandai literal "Hadir (Kendala Teknis)"
@@ -3485,8 +3489,9 @@ const adminReports = {
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
             // (26 September 2026) + Istirahat/Kembali berlabel "Terlambat" - lihat
             // countBreakSessionsVeryLate() di session-status.js (sama dgn badge).
-            terlambat += rows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
-                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
+            // [PERBAIKAN 2026-12-21] hitung dari LABEL sesi (sama dgn badge di layar) - lihat hitungTerlambatSesi() di session-status.js
+            terlambat += (typeof hitungTerlambatSesi === 'function' ? hitungTerlambatSesi(this.shiftTypesConfigFull, rows, this._rekapAbaikanIstirahat(emp)) : null) ?? (rows.filter(r => ['terlambat', 'late'].includes(String(r.status || '').toLowerCase())).length
+                + ((typeof countBreakSessionsVeryLate === 'function' && !this._rekapAbaikanIstirahat(emp)) ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0));
             tanpaKabar += rows.reduce((count, r) => {
                 return count + this._rekapSesiFields(emp)
                     .filter(field => r[field] === 'Tidak Hadir').length;
