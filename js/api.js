@@ -1002,8 +1002,8 @@ const api = {
     async saveHariLibur(data) {
         return this.request('saveHariLibur', { ...data, ...this._pbAuth() });
     },
-    async deleteHariLibur(id) {
-        return this.request('deleteHariLibur', { id, ...this._pbAuth() });
+    async deleteHariLibur(id, tanggal, nama) {
+        return this.request('deleteHariLibur', { id, tanggal, nama, ...this._pbAuth() });
     },
 
     // ========== IZIN / PERMISSION ==========
