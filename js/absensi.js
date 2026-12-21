@@ -1331,7 +1331,7 @@ const absensi = {
         ]).then(([det, izin, bal]) => {
             this._potonganCtx = {
                 id,
-                emp: (det && det.success && det.data) ? det.data : { jabatan: user.jabatan, role: user.role },
+                emp: (det && det.success && det.data) ? det.data : { jabatan: user.jabatan, role: user.role, shift: user.shift },
                 izin: (izin && izin.success) ? (izin.data || []) : [],
                 kuota: (bal && bal.success && bal.data && Number.isFinite(Number(bal.data.kuota))) ? Number(bal.data.kuota) : 2
             };
@@ -1348,12 +1348,12 @@ const absensi = {
         const select = document.getElementById('attendance-history-month');
         const bulan = select ? select.value : '';
         const cek = (d) => !bulan || d.startsWith(bulan);
-        return PotonganAbsensi.badgeHtml(c.emp, {
+        return PotonganAbsensi.badgeHtml(c.emp, PotonganAbsensi.sesuaikanTRD(c.emp, {
             terlambat: totalTerlambat,
             tidakHadir: totalTidakHadir,
             keluarKantor: PotonganAbsensi.sesiKeluarKantor(rows, cek),
             izinLebih: PotonganAbsensi.izinLebih(c.izin, c.id, c.kuota, cek)
-        });
+        }, rows, cek, this._shiftTypesConfigFullCache));
     },
 
     _getHistoryForSelectedMonth() {
