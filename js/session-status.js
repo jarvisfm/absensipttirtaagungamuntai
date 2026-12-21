@@ -472,6 +472,39 @@ const PotonganAbsensi = {
         return lebih;
     },
 
+    // [TAMBAHAN] Karyawan TRD: potongan HANYA dihitung dari sesi Masuk dan Pulang (Istirahat/Kembali diabaikan).
+    isTRD(emp) {
+        return !!emp && /^trd\b/i.test(String(emp.shift || '').trim());
+    },
+
+    // Untuk TRD: koreksi hitungan `hit` (yang dihitung dari semua sesi) supaya cuma Masuk & Pulang.
+    // - Terlambat: kurangi sesi Istirahat/Kembali yang berlabel "Terlambat" (ikut terhitung di total pemanggil).
+    // - Tidak Hadir: kurangi sesi Istirahat/Kembali yang "Tidak Hadir".
+    // - Izin Keluar Kantor: hanya sesi Masuk & Pulang.
+    // rows = baris absensi periode; cek = filter tanggal; cfg = config shift lengkap (boleh null).
+    sesuaikanTRD(emp, hit, rows, cek, cfg) {
+        if (!this.isTRD(emp)) return hit;
+        let brkLate = 0, brkTH = 0, kk = 0;
+        (rows || []).forEach(r => {
+            if (!r || r._syntheticTidakHadir) return;
+            if (!cek(String(r.date || ''))) return;
+            ['breakStart', 'breakEnd'].forEach(f => {
+                if (!r[f]) return;
+                if (r[f] === 'Tidak Hadir') { brkTH++; return; }
+                if (cfg && typeof isAttendanceRowCountable === 'function' && isAttendanceRowCountable(String(r.status || '').toLowerCase())) {
+                    const lbl = getSessionAttendanceLabel(cfg, r.shift, r.date, f, r[f]);
+                    if (lbl && lbl.text === 'Terlambat') brkLate++;
+                }
+            });
+            ['clockIn', 'clockOut'].forEach(f => { if (r[f] === 'Izin Keluar Kantor') kk++; });
+        });
+        return Object.assign({}, hit, {
+            terlambat: Math.max(0, (hit.terlambat || 0) - brkLate),
+            tidakHadir: Math.max(0, (hit.tidakHadir || 0) - brkTH),
+            keluarKantor: kk
+        });
+    },
+
     // HTML badge. null/'' kalau kategori tidak punya tarif.
     badgeHtml(emp, hit) {
         const kat = this.kategori(emp);
