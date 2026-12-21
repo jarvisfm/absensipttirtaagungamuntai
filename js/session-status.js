@@ -533,6 +533,11 @@ const PotonganAbsensi = {
     // - Izin Keluar Kantor: hanya sesi Masuk & Pulang.
     // rows = baris absensi periode; cek = filter tanggal; cfg = config shift lengkap (boleh null).
     sesuaikanTRD(emp, hit, rows, cek, cfg) {
+        // Hari "Terjadwal, tidak ada absen": TRD & Operator 24 Jam = 2 sesi (Masuk, Pulang), selain itu 4 sesi.
+        // hit.tidakHadir sudah memuat 1 kali per hari, jadi di sini hanya ditambah selisihnya.
+        const duaSesi = this.isTRD(emp) || /^operator\s*-?\s*24\s*jam/i.test(String((emp && emp.shift) || '').trim());
+        const hariKosong = (rows || []).filter(r => r && r._syntheticTidakHadir && !r._belumAbsen && cek(String(r.date || ''))).length;
+        hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + hariKosong * ((duaSesi ? 2 : 4) - 1) });
         if (!this.isTRD(emp)) return hit;
         let brkLate = 0, brkTH = 0, kk = 0;
         (rows || []).forEach(r => {
