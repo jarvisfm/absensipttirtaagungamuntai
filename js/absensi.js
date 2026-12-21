@@ -1394,13 +1394,12 @@ const absensi = {
         if (!year || !month) return [];
 
         const existingDates = new Set(existingRows.map(r => r.date));
-        const todayYMD = (typeof dateTime !== 'undefined' && dateTime.getLocalDate) ? dateTime.getLocalDate() : '';
         const lastDay = new Date(year, month, 0).getDate();
         const rows = [];
 
         for (let day = 1; day <= lastDay; day++) {
             const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-            if (todayYMD && dateStr > todayYMD) break; // jangan tampilkan hari yang belum lewat
+            // (21 Des 2026) Tanggal merah yang BELUM tiba ikut ditampilkan (langsung semua libur di bulan itu).
             if (existingDates.has(dateStr)) continue;  // sudah ada baris asli (absen/Izin/Cuti/dll)
 
             const holidayName = (holidayDatesForYear || {})[dateStr];
