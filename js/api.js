@@ -242,7 +242,10 @@ const api = {
             // sekali" lewat reason di bawah, supaya pesannya ke user bisa lebih
             // tepat/tidak membingungkan).
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 20000);
+            // [TAMBAHAN 21 Des 2026] Kirim Permintaan Barang bisa lebih lama (foto + tanda tangan): batas 60 detik,
+            // supaya tidak tampil error padahal server masih menyimpan (penyebab permintaan ganda).
+            const timeoutMs = (action === 'buatPermintaanBarang' || action === 'ajukanUlangPermintaanBarang') ? 60000 : 20000;
+            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
             try {
                 const response = await fetch(API_BASE_URL, {
@@ -725,13 +728,6 @@ const api = {
             };
         }
         return this.request('getAttendanceReports', { dateFrom: dateFrom || '', dateTo: dateTo || '' });
-    },
-
-    // [TAMBAHAN 21 Desember 2026] Tanggal WAJIB absen tiap karyawan menurut jadwal (lihat Rekapjadwal.gs) -
-    // dipakai Rekap Absensi admin untuk menandai hari tanpa absen sebagai Tidak Hadir.
-    async getJadwalWajibRekap(dateFrom, dateTo) {
-        if (!API_BASE_URL) return { success: true, data: { byUser: {} } };
-        return this.request('getJadwalWajibRekap', { dateFrom: dateFrom || '', dateTo: dateTo || '' });
     },
 
     // Versi RINGAN dari getAllAttendance() - cuma baris HARI INI (semua
