@@ -1227,6 +1227,13 @@ const adminReports = {
         return m;
     },
 
+    // Badge "Tidak Hadir" per sesi untuk hari terjadwal tanpa absen. TRD & Operator 24 Jam hanya Masuk & Pulang.
+    _sesiTidakHadir(emp) {
+        const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(String((emp && emp.shift) || '').trim());
+        const badge = '<span style="display:inline-block;white-space:nowrap;background:#FEE2E2;color:#B91C1C;padding:4px 10px;border-radius:20px;font-weight:600;font-size:0.72rem;"><i class="fas fa-user-xmark"></i> Tidak Hadir</span>';
+        return ['Masuk', 'Istirahat', 'Kembali', 'Pulang'].map((label, i) => ({ label, isi: (duaSesi && (i === 1 || i === 2)) ? '–' : badge }));
+    },
+
     renderAttendanceReports() {
         const attIdx = this._attendanceIndex();
         const container = document.getElementById('attendance-reports-body');
@@ -1401,6 +1408,19 @@ const adminReports = {
                     // Baris SEMU Izin/Sakit yang MASIH PENDING (lihat
                     // _buildPendingIzinRowsForEmployee di atas) - merah,
                     // sama pola dengan Riwayat Absensi karyawan sendiri.
+                    if (row._syntheticTidakHadir && !row._belumAbsen) {
+                        html += `
+                            <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
+                                <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}${this._jadwalChipHtml(emp, row.date)}<br><small style="color:#B91C1C;font-weight:600;font-size:0.68rem;">Terjadwal, tidak ada absen</small></td>
+                                <td style="padding:10px 12px;font-size:0.82rem;">${emp.shift || '-'}</td>
+                                ${this._sesiTidakHadir(emp).map(x => `<td style="padding:10px 12px;">${x.isi}</td>`).join('')}
+                                <td style="padding:10px 12px;">–</td>
+                                <td style="padding:10px 12px;">–</td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticTidakHadir) {
                         html += `
                             <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
@@ -1780,6 +1800,18 @@ const adminReports = {
 
                     // Baris SEMU Izin/Sakit yang MASIH PENDING - sama pola
                     // dengan tabel desktop di atas.
+                    if (row._syntheticTidakHadir && !row._belumAbsen) {
+                        html += `
+                            <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:8px;">${dateStr}${this._jadwalChipHtml(emp, row.date)}<br><small style="color:#B91C1C;font-weight:600;font-size:0.68rem;">Terjadwal, tidak ada absen</small></div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                    ${this._sesiTidakHadir(emp).map(x => `<div><small style="display:block;color:var(--text-muted);margin-bottom:3px;">${x.label}</small>${x.isi}</div>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticTidakHadir) {
                         html += `
                             <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
