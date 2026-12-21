@@ -727,6 +727,13 @@ const api = {
         return this.request('getAttendanceReports', { dateFrom: dateFrom || '', dateTo: dateTo || '' });
     },
 
+    // [TAMBAHAN 21 Desember 2026] Tanggal WAJIB absen tiap karyawan menurut jadwal (lihat Rekapjadwal.gs) -
+    // dipakai Rekap Absensi admin untuk menandai hari tanpa absen sebagai Tidak Hadir.
+    async getJadwalWajibRekap(dateFrom, dateTo) {
+        if (!API_BASE_URL) return { success: true, data: { byUser: {} } };
+        return this.request('getJadwalWajibRekap', { dateFrom: dateFrom || '', dateTo: dateTo || '' });
+    },
+
     // Versi RINGAN dari getAllAttendance() - cuma baris HARI INI (semua
     // karyawan). Pakai ini, BUKAN getAllAttendance(), kalau yang dibutuhkan
     // memang cuma status hari ini (lihat dashboard.js renderTeamAttendance).
