@@ -26,6 +26,7 @@ const adminReports = {
         this.populateEmployeeFilter();
         this.renderAttendanceReports();
         this._loadKuotaBadges();
+        this._muatJadwalWajib(); // [TAMBAHAN 21 Des 2026] Tidak Hadir berbasis jadwal
     },
 
     // Badge kuota Cuti & Izin Harian per karyawan di Rekap Absensi. Diambil
@@ -941,6 +942,7 @@ const adminReports = {
             toast.error('Gagal memuat ulang data Rekap Absensi');
         }
         this.renderAttendanceReports();
+        this._muatJadwalWajib();
     },
 
     bindJurnalEvents() {
@@ -1152,6 +1154,44 @@ const adminReports = {
         return filtered;
     },
 
+    // [TAMBAHAN 21 Desember 2026] Rekap berbasis jadwal: ambil tanggal WAJIB absen tiap karyawan dari server
+    // (Rekapjadwal.gs) untuk rentang filter yang aktif. Hari wajib tanpa baris absensi = "Tidak Hadir"
+    // (murni perbandingan jadwal, tidak ada yang ditulis ke data). Berjalan di latar belakang: tabel tampil dulu,
+    // lalu digambar ulang begitu jadwalnya tiba. Gagal / belum tiba -> tampilan seperti biasa.
+    async _muatJadwalWajib() {
+        const { from, to } = this._attendanceFetchRange();
+        if (!from || !to) { this._jadwalWajib = null; this._jadwalWajibKey = ''; return; }
+        const key = from + '|' + to;
+        if (this._jadwalWajibKey === key && this._jadwalWajib) return;
+        try {
+            const r = await api.getJadwalWajibRekap(from, to);
+            if (r && r.success !== false && r.data && r.data.byUser) {
+                this._jadwalWajib = r.data.byUser;
+                this._jadwalWajibKey = key;
+                // Hanya gambar ulang bila filter belum berganti selama menunggu.
+                const now = this._attendanceFetchRange();
+                if (now.from + '|' + now.to === key) this.renderAttendanceReports();
+            }
+        } catch (e) { console.error('Gagal memuat jadwal wajib absen:', e); }
+    },
+
+    // Baris SEMU "Tidak Hadir" untuk tanggal wajib absen (menurut jadwal) yang tidak punya baris apa pun
+    // (absensi asli, Izin/Cuti/Dinas Luar, maupun baris izin pending). existingRows = baris yang sudah ada.
+    _buildTidakHadirRowsForEmployee(emp, existingRows, month, dateFrom, dateTo) {
+        const range = this._attendanceFetchRange();
+        if (!this._jadwalWajib || this._jadwalWajibKey !== range.from + '|' + range.to) return [];
+        const wajib = this._jadwalWajib[String(emp.id)];
+        if (!wajib || !wajib.length) return [];
+        const ada = new Set((existingRows || []).map(r => r.date));
+        return wajib.filter(d => {
+            if (ada.has(d)) return false;
+            if (month && !d.startsWith(month)) return false;
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+        }).map(d => ({ date: d, shift: emp.shift || '', _syntheticTidakHadir: true }));
+    },
+
     // PERBAIKAN PERFORMA: kelompokkan rawAttendance per userId SEKALI (bukan
     // menyaring seluruh array untuk tiap karyawan = O(karyawan x absensi)).
     _attendanceIndex() {
@@ -1228,7 +1268,7 @@ const adminReports = {
             const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
                 + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
-            const totalHari = rows.length;
+            let totalHari = rows.length;
 
             // "Hadir Terlambat" - beda dari "Terlambat" di atas (yang cuma
             // merefleksikan status keseluruhan hari, pada praktiknya cuma
@@ -1287,6 +1327,11 @@ const adminReports = {
             // badge Hadir/Terlambat/Total.
             const pendingIzinRows = this._buildPendingIzinRowsForEmployee(emp.id, month);
             rows = [...rows, ...pendingIzinRows];
+            // [TAMBAHAN 21 Desember 2026] Hari wajib absen menurut jadwal yang tidak ada absennya = Tidak Hadir.
+            const tidakHadirRows = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
+            totalTidakHadir += tidakHadirRows.length;
+            totalHari += tidakHadirRows.length;
+            rows = [...rows, ...tidakHadirRows];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
             html += `
@@ -1335,6 +1380,24 @@ const adminReports = {
                     // Baris SEMU Izin/Sakit yang MASIH PENDING (lihat
                     // _buildPendingIzinRowsForEmployee di atas) - merah,
                     // sama pola dengan Riwayat Absensi karyawan sendiri.
+                    if (row._syntheticTidakHadir) {
+                        html += `
+                            <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
+                                <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}</td>
+                                <td style="padding:10px 12px;font-size:0.82rem;">${emp.shift || '-'}</td>
+                                <td colspan="4" style="padding:10px 12px;text-align:center;">
+                                    <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
+                                        <i class="fas fa-user-xmark"></i> Tidak Hadir
+                                    </span>
+                                    <br><small style="color:#B91C1C;font-weight:600;font-size:0.7rem;">Terjadwal, tidak ada absen</small>
+                                </td>
+                                <td style="padding:10px 12px;">–</td>
+                                <td style="padding:10px 12px;">–</td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticPendingIzin) {
                         html += `
                             <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
@@ -1616,7 +1679,7 @@ const adminReports = {
             const totalTerlambat = rows.filter(r => ['terlambat','late'].includes(String(r.status||'').toLowerCase())).length
                 + (typeof countBreakSessionsVeryLate === 'function' ? countBreakSessionsVeryLate(this.shiftTypesConfigFull, rows) : 0);
             let totalHadir = rows.filter(r => ['hadir','ontime','terlambat','late','izin','cuti'].includes(String(r.status||'').toLowerCase())).length;
-            const totalHari = rows.length;
+            let totalHari = rows.length;
 
             // "Hadir Terlambat" per-KEJADIAN - lihat komentar lengkap di
             // versi desktop (renderAttendanceReports) di atas, logikanya sama persis.
@@ -1657,6 +1720,10 @@ const adminReports = {
 
             const pendingIzinRowsM = this._buildPendingIzinRowsForEmployee(emp.id, month);
             rows = [...rows, ...pendingIzinRowsM];
+            const tidakHadirRowsM = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
+            totalTidakHadir += tidakHadirRowsM.length;
+            totalHari += tidakHadirRowsM.length;
+            rows = [...rows, ...tidakHadirRowsM];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
             html += `
@@ -1689,6 +1756,19 @@ const adminReports = {
 
                     // Baris SEMU Izin/Sakit yang MASIH PENDING - sama pola
                     // dengan tabel desktop di atas.
+                    if (row._syntheticTidakHadir) {
+                        html += `
+                            <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px;">${dateStr}</div>
+                                <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;">
+                                    <i class="fas fa-user-xmark"></i> Tidak Hadir
+                                </span>
+                                <br><small style="color:#B91C1C;font-weight:600;font-size:0.7rem;">Terjadwal, tidak ada absen</small>
+                            </div>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticPendingIzin) {
                         html += `
                             <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
