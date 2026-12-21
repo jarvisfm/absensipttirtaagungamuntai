@@ -144,9 +144,94 @@ const settings = {
         }
     },
 
+    // [TAMBAHAN 21 Des 2026] Modal konfirmasi hapus hari libur (pengganti confirm() bawaan browser).
+    // Mengembalikan Promise<boolean>: true = Hapus, false = Batal / klik di luar / tombol Esc.
+    _konfirmasiHapusLibur({ nama, tanggal, bawaan }) {
+        return new Promise(resolve => {
+            const old = document.getElementById('hl-confirm-modal');
+            if (old) old.remove();
+            if (!document.getElementById('hl-confirm-style')) {
+                const st = document.createElement('style');
+                st.id = 'hl-confirm-style';
+                st.textContent = `
+                    @keyframes hlPop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+                    #hl-confirm-modal .hl-box { animation: hlPop .18s ease-out; }
+                    #hl-confirm-modal .hl-btn { flex: 1; padding: 11px 12px; border-radius: 10px; font: inherit; font-weight: 600; font-size: .9rem; cursor: pointer; transition: background .15s, transform .05s; }
+                    #hl-confirm-modal .hl-btn:active { transform: scale(.98); }
+                    #hl-confirm-modal .hl-cancel { background: #fff; border: 1px solid #cbd5e1; color: #475569; }
+                    #hl-confirm-modal .hl-cancel:hover { background: #f1f5f9; }
+                    #hl-confirm-modal .hl-ok { background: #dc2626; border: 1px solid #dc2626; color: #fff; }
+                    #hl-confirm-modal .hl-ok:hover { background: #b91c1c; }
+                    #hl-confirm-modal .hl-ok:disabled { opacity: .7; cursor: default; }`;
+                document.head.appendChild(st);
+            }
+            let tglPanjang = tanggal || '';
+            try {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(tglPanjang)) {
+                    const [y, m, d] = tglPanjang.split('-').map(Number);
+                    tglPanjang = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+                }
+            } catch (e) { /* pakai teks apa adanya */ }
+            const overlay = document.createElement('div');
+            overlay.id = 'hl-confirm-modal';
+            overlay.className = 'modal-overlay';
+            overlay.style.cssText = 'display:flex;z-index:10000;';
+            overlay.innerHTML = `
+                <div class="modal-container hl-box" style="max-width:430px;width:92%;" role="dialog" aria-modal="true">
+                    <div style="padding:1.75rem 1.5rem 1.4rem;">
+                        <div style="text-align:center;">
+                            <div style="width:58px;height:58px;border-radius:50%;background:#FEE2E2;color:#DC2626;display:flex;align-items:center;justify-content:center;margin:0 auto .9rem;font-size:1.45rem;">
+                                <i class="fas fa-calendar-xmark"></i>
+                            </div>
+                            <h3 style="margin:0 0 .25rem;font-size:1.1rem;">Hapus Hari Libur?</h3>
+                            <p style="margin:0 0 1rem;color:#64748b;font-size:.85rem;">Tindakan ini mengubah perhitungan absensi.</p>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:12px 14px;margin-bottom:.9rem;">
+                            <div style="width:38px;height:38px;border-radius:10px;background:#fff;color:#DC2626;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fas fa-flag"></i></div>
+                            <div style="min-width:0;">
+                                <div data-f="nama" style="font-weight:700;font-size:.92rem;color:#7f1d1d;word-break:break-word;"></div>
+                                <div data-f="tgl" style="font-size:.8rem;color:#b91c1c;margin-top:2px;"></div>
+                            </div>
+                        </div>
+                        <ul style="margin:0 0 1.1rem;padding:0;list-style:none;font-size:.82rem;color:#475569;line-height:1.5;display:flex;flex-direction:column;gap:6px;">
+                            <li style="display:flex;gap:8px;"><i class="fas fa-circle-info" style="color:#f59e0b;margin-top:3px;"></i><span>Tanggal ini <b>tidak lagi dianggap tanggal merah</b> di absensi, izin, cuti, dan jadwal jaga.</span></li>
+                            <li data-f="pulih" style="display:flex;gap:8px;"><i class="fas fa-rotate-left" style="color:#3b82f6;margin-top:3px;"></i><span></span></li>
+                        </ul>
+                        <div style="display:flex;gap:10px;">
+                            <button type="button" class="hl-btn hl-cancel" data-act="cancel">Batal</button>
+                            <button type="button" class="hl-btn hl-ok" data-act="ok"><i class="fas fa-trash-alt"></i> Ya, Hapus</button>
+                        </div>
+                    </div>
+                </div>`;
+            // Teks dinamis lewat textContent (aman dari karakter HTML).
+            overlay.querySelector('[data-f="nama"]').textContent = nama || '(tanpa nama)';
+            overlay.querySelector('[data-f="tgl"]').textContent = tglPanjang;
+            overlay.querySelector('[data-f="pulih"] span').textContent = bawaan
+                ? 'Untuk memulihkan, tambahkan lagi tanggal yang sama lewat form Tambah.'
+                : 'Libur buatan Admin ini akan dihapus. Untuk memulihkan, tambahkan lagi lewat form Tambah.';
+            document.body.appendChild(overlay);
+
+            let selesai = false;
+            const tutup = (hasil) => {
+                if (selesai) return;
+                selesai = true;
+                document.removeEventListener('keydown', onKey);
+                overlay.remove();
+                resolve(hasil);
+            };
+            const onKey = (e) => { if (e.key === 'Escape') tutup(false); };
+            document.addEventListener('keydown', onKey);
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) tutup(false); });
+            overlay.querySelector('[data-act="cancel"]').addEventListener('click', () => tutup(false));
+            const ok = overlay.querySelector('[data-act="ok"]');
+            ok.addEventListener('click', () => tutup(true));
+            setTimeout(() => { try { ok.focus(); } catch (e) { /* abaikan */ } }, 0);
+        });
+    },
+
     async deleteLibur(id) {
         const r = ((this.liburData && this.liburData.admin) || []).find(x => String(x.id) === String(id));
-        if (!confirm(`Hapus hari libur "${r ? r.nama : ''}" (${r ? r.tanggal : ''})?\n\nTanggal ini tidak lagi dianggap tanggal merah (termasuk bila ada di kalender nasional/bawaan).`)) return;
+        if (!(await this._konfirmasiHapusLibur({ nama: r ? r.nama : '', tanggal: r ? r.tanggal : '', bawaan: false }))) return;
         try {
             const res = await api.deleteHariLibur(id);
             if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menghapus hari libur'); return; }
@@ -161,7 +246,7 @@ const settings = {
     // Hapus tanggal merah bawaan/kalender (yang bukan buatan Admin) - tanggalnya ditandai 'dihapus' di sheet HariLibur.
     async deleteLiburBawaan(tgl) {
         const nama = ((this.liburData && this.liburData.semua) || {})[tgl] || '';
-        if (!confirm(`Hapus hari libur "${nama}" (${tgl})?\n\nTanggal ini tidak lagi dianggap tanggal merah di absensi, izin, cuti dan jadwal jaga. Untuk memulihkan, tambahkan lagi tanggal yang sama lewat form Tambah.`)) return;
+        if (!(await this._konfirmasiHapusLibur({ nama, tanggal: tgl, bawaan: true }))) return;
         try {
             const res = await api.deleteHariLibur('', tgl, nama);
             if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menghapus hari libur'); return; }
