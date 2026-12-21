@@ -49,66 +49,65 @@ body:has(#page-dashboard .welcome-card.evening) #page-absensi {
 #page-absensi .absensi-header::after  { bottom: -14px; opacity: .10; animation: abWave 30s linear infinite reverse; }
 @keyframes abWave { from { background-position-x: 0; } to { background-position-x: 600px; } }
 
-#page-absensi .absensi-header .shift-info {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 0;
-    background: none; border: 0; box-shadow: none; text-align: left;
+/* Isi kartu disusun dalam satu grid. display:contents membuat anak .shift-info
+   ikut grid ini tanpa perlu mengubah HTML. */
+#page-absensi .absensi-header {
+    display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%);
+    grid-template-areas: "label time" "name time" "clock clock" "next next" "badge badge";
+    column-gap: 12px; row-gap: 0; align-items: center; text-align: left;
 }
+#page-absensi .absensi-header .shift-info { display: contents; }
+
+/* Nama shift (kiri) dan jam kerja (kanan) */
 #page-absensi .absensi-header .shift-info .shift-label {
-    display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
-    font-size: .64rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #fff;
-    background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3);
-    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    grid-area: label; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+    margin: 0 0 4px; padding: 0; background: none; border: 0;
+    font-size: .74rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, .8);
 }
 #page-absensi .absensi-header .shift-info .shift-name {
-    margin: 0; font-size: clamp(1.6rem, 6.5vw, 2rem); font-weight: 800; line-height: 1.1; letter-spacing: -.5px; color: #fff;
+    grid-area: name; justify-self: start; text-align: left; margin: 0; font-size: clamp(1.5rem, 6.5vw, 1.9rem); font-weight: 800;
+    line-height: 1.1; letter-spacing: -.5px; color: #fff; overflow-wrap: anywhere;
 }
 #page-absensi .absensi-header .shift-info .shift-time {
-    display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 14px 6px 10px; border-radius: 999px;
-    font-size: .82rem; font-weight: 600; color: #fff; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .28);
-    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    grid-area: time; justify-self: end; display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 9px 12px;
+    border-radius: 14px; font-size: .8rem; font-weight: 700; line-height: 1.3; color: #fff; font-variant-numeric: tabular-nums;
+    background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .26);
 }
 #page-absensi .absensi-header .shift-info .shift-time::before { color: #fff; opacity: .9; }
 #page-absensi .absensi-header .shift-info .is-loading { color: rgba(255, 255, 255, .6); }
 
-#page-absensi .absensi-header .shift-info .shift-next {
-    margin-top: 6px; padding: 8px 14px 8px 8px; border-radius: 16px; max-width: 100%;
-    background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); box-shadow: none;
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+/* Jam berjalan: fokus utama kartu */
+#page-absensi .absensi-header .current-datetime {
+    grid-area: clock; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-width: 0; margin: 18px 0 0; padding: 20px 0 4px; text-align: center;
+    background: none; border: 0; border-top: 1px solid rgba(255, 255, 255, .2); border-radius: 0; box-shadow: none;
 }
-#page-absensi .shift-next .sn-ic { width: 32px; height: 32px; border-radius: 11px; background: rgba(255, 255, 255, .22); color: #fff; }
-/* Penempatan teks badge: rata tengah seragam, judul tebal & keterangan lebih ringan */
-#page-absensi .absensi-header .shift-info { align-items: center; text-align: center; }
-#page-absensi .shift-next { align-items: center; justify-content: center; text-align: center; }
-#page-absensi .shift-next .sn-txt { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; text-align: center; }
-#page-absensi .shift-next .sn-title { color: #fff; font-size: .78rem; font-weight: 700; line-height: 1.3; }
-#page-absensi .shift-next .sn-title b { font-weight: 800; }
-#page-absensi .shift-next .sn-title b { color: #fde68a; }
-#page-absensi .shift-next .sn-sub { color: rgba(255, 255, 255, .82); font-size: .7rem; font-weight: 500; line-height: 1.3; }
-#page-absensi .shift-next.is-open { border-color: rgba(134, 239, 172, .6); background: rgba(34, 197, 94, .22); box-shadow: none; }
-#page-absensi .shift-next.is-open .sn-ic { background: rgba(34, 197, 94, .55); }
-#page-absensi .shift-next.is-open .sn-title b { color: #bbf7d0; }
+#page-absensi .absensi-header .current-datetime .live-clock {
+    font-size: clamp(2.6rem, 13vw, 3.4rem); font-weight: 800; line-height: 1; letter-spacing: -1.5px;
+    color: #fff; font-variant-numeric: tabular-nums;
+}
+#page-absensi .absensi-header .current-datetime .live-clock.is-loading { color: rgba(255, 255, 255, .6); }
+#page-absensi .absensi-header .current-datetime .live-date { margin: 0; font-size: .82rem; font-weight: 500; color: rgba(255, 255, 255, .85); }
+
+/* Info sesi berikutnya: panel putih agar paling mudah dibaca */
+#page-absensi .absensi-header .shift-info .shift-next {
+    grid-area: next; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; box-sizing: border-box;
+    margin: 16px 0 0; padding: 11px 14px 11px 11px; border: 0; border-radius: 18px; text-align: left;
+    background: #fff; box-shadow: 0 12px 24px -14px rgba(0, 0, 0, .45);
+}
+#page-absensi .shift-next .sn-ic { width: 40px; height: 40px; border-radius: 13px; font-size: .95rem; background: #fef3c7; color: #b45309; }
+#page-absensi .shift-next .sn-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-align: left; }
+#page-absensi .shift-next .sn-title { color: #0f172a; font-size: .8rem; font-weight: 600; line-height: 1.35; }
+#page-absensi .shift-next .sn-title b { color: #b45309; font-weight: 800; }
+#page-absensi .shift-next .sn-sub { color: #64748b; font-size: .74rem; font-weight: 500; line-height: 1.3; }
+#page-absensi .absensi-header .shift-info .shift-next.is-open { background: #ecfdf5; }
+#page-absensi .shift-next.is-open .sn-ic { background: #10b981; color: #fff; }
+#page-absensi .shift-next.is-open .sn-title b { color: #047857; }
 
 #page-absensi .absensi-header .shift-info .shift-pending-badge {
-    padding: 6px 13px; border-radius: 999px; font-size: .72rem; color: #78350f;
-    background: linear-gradient(135deg, #fef3c7, #fde68a); border: 0; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .35);
+    grid-area: badge; justify-self: center; margin: 12px 0 0; padding: 6px 13px; border-radius: 999px; font-size: .72rem; color: #78350f;
+    background: #fde68a; border: 0; box-shadow: none;
 }
-
-#page-absensi .absensi-header .current-datetime {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    min-width: 0; width: 100%; padding: 14px 18px; border-radius: 20px; text-align: left;
-    background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .26); box-shadow: none;
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-}
-/* Jam & tanggal: rata tengah */
-#page-absensi .absensi-header .current-datetime { flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
-#page-absensi .absensi-header .current-datetime .live-clock { text-align: center; }
-#page-absensi .absensi-header .current-datetime .live-date { text-align: center; margin-top: 0; }
-#page-absensi .absensi-header .current-datetime .live-clock {
-    font-size: 2rem; font-weight: 800; line-height: 1; letter-spacing: -1px; color: #fff; font-variant-numeric: tabular-nums;
-}
-#page-absensi .absensi-header .current-datetime .live-clock:not(.is-loading) { color: #fff; }
-#page-absensi .absensi-header .current-datetime .live-clock.is-loading { color: rgba(255, 255, 255, .6); }
-#page-absensi .absensi-header .current-datetime .live-date { margin: 0; font-size: .76rem; font-weight: 500; color: rgba(255, 255, 255, .88); }
 
 /* ---------- Banner info (hanya selaras bentuk) ---------- */
 #page-absensi #dinas-luar-info, #page-absensi #excused-info, #page-absensi #holiday-badge-info,
@@ -231,11 +230,14 @@ body:has(#page-dashboard .welcome-card.evening) #page-absensi {
 @media (min-width: 769px) {
     #page-absensi .absensi-container { --abs-overlap: 86px; }
     #page-absensi .absensi-header {
-        flex-direction: row; align-items: center; justify-content: space-between; gap: 28px; padding: 30px 34px calc(var(--abs-overlap) + 30px); border-radius: 32px;
+        grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px;
+        grid-template-areas: "label clock" "name clock" "time clock" "next next" "badge badge";
+        padding: 30px 34px calc(var(--abs-overlap) + 26px); border-radius: 32px;
     }
     #page-absensi .absensi-header .shift-info .shift-name { font-size: 2.2rem; }
-    #page-absensi .absensi-header .current-datetime { width: auto; min-width: 250px; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 22px; }
-    #page-absensi .absensi-header .current-datetime .live-clock { font-size: 2.4rem; }
+    #page-absensi .absensi-header .shift-info .shift-time { justify-self: start; margin-top: 12px; }
+    #page-absensi .absensi-header .current-datetime { width: auto; min-width: 260px; margin: 0; padding: 4px 0 4px 32px; border-top: 0; border-left: 1px solid rgba(255, 255, 255, .2); }
+    #page-absensi .absensi-header .shift-info .shift-next { width: auto; justify-self: start; }
     #page-absensi .absensi-grid { padding: 0 28px; gap: 20px; }
     #page-absensi .history-card { margin: 0 28px 20px; }
     #page-absensi .attendance-main-card { padding: 28px 26px 24px; }
@@ -300,16 +302,30 @@ body:has(#page-dashboard .welcome-card.evening) #page-absensi {
     border-radius: 10px !important;
 }
 
-/* ---------- Kartu Shift: bubble transparan, dirapikan ---------- */
-#page-absensi .absensi-header .shift-info { gap: 10px; }
-#page-absensi .absensi-header .shift-info .shift-label { margin: 0; }
-#page-absensi .absensi-header .shift-info .shift-time { padding: 8px 18px 8px 14px; font-variant-numeric: tabular-nums; }
-#page-absensi .absensi-header .shift-info .shift-next {
-    width: 100%; max-width: 420px; box-sizing: border-box; justify-content: flex-start; gap: 12px;
-    margin-top: 4px; padding: 10px 14px 10px 10px; border-radius: 20px;
+/* ---------- Gaya bubble transparan (gaya asli) pada susunan baru ---------- */
+#page-absensi .absensi-header .shift-info .shift-label {
+    margin: 0 0 8px; padding: 5px 12px; border-radius: 999px; color: #fff;
+    font-size: .64rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
-#page-absensi .shift-next .sn-ic { width: 40px; height: 40px; border-radius: 14px; }
-#page-absensi .shift-next .sn-txt { align-items: flex-start; text-align: left; }
-#page-absensi .shift-next .sn-title { text-align: left; font-size: .8rem; }
-#page-absensi .absensi-header .current-datetime { padding: 18px; border-radius: 24px; }
-#page-absensi .absensi-header .current-datetime .live-clock { font-size: clamp(2.4rem, 11vw, 3rem); }
+#page-absensi .absensi-header .shift-info .shift-time { border-radius: 999px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#page-absensi .absensi-header .current-datetime {
+    margin-top: 16px; padding: 18px; border-radius: 24px;
+    background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .26);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+#page-absensi .absensi-header .shift-info .shift-next {
+    margin-top: 12px; border-radius: 20px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); box-shadow: none;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+#page-absensi .shift-next .sn-ic { background: rgba(255, 255, 255, .22); color: #fff; }
+#page-absensi .shift-next .sn-title { color: #fff; }
+#page-absensi .shift-next .sn-title b { color: #fde68a; }
+#page-absensi .shift-next .sn-sub { color: rgba(255, 255, 255, .82); }
+#page-absensi .absensi-header .shift-info .shift-next.is-open { background: rgba(34, 197, 94, .22); border-color: rgba(134, 239, 172, .6); }
+#page-absensi .shift-next.is-open .sn-ic { background: rgba(34, 197, 94, .55); }
+#page-absensi .shift-next.is-open .sn-title b { color: #bbf7d0; }
+@media (min-width: 769px) {
+    #page-absensi .absensi-header .current-datetime { margin: 0; padding: 20px 28px; }
+}
