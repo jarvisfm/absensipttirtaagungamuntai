@@ -1,0 +1,35 @@
+/* Kartu "Riwayat Login Akun" di Settings admin (js/riwayat-login.js) */
+#page-settings #st-login-card { grid-column: 1 / -1; position: relative; }
+#st-login-card .rl-refresh { margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 12px; background: #f1f5f9; color: #334155; cursor: pointer; }
+#st-login-card .rl-refresh:hover { background: #e2e8f0; }
+#st-login-card .rl-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 0 4px; }
+#st-login-card .rl-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+#st-login-card .rl-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; font: inherit; font-size: .85rem; outline: none; }
+#st-login-card .rl-bar select { padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; font: inherit; font-size: .82rem; }
+#st-login-card .rl-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+#st-login-card .rl-sum span { padding: 6px 12px; border-radius: 999px; background: #e0f2fe; color: #075985; font-size: .78rem; }
+#st-login-card .rl-warn { margin: 8px 0 12px; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, #fff7ed, #fef3c7); border: 1px solid #fed7aa; }
+#st-login-card .rl-warn-t { font-size: .8rem; font-weight: 700; color: #b45309; margin-bottom: 8px; }
+#st-login-card .rl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#st-login-card .rl-chip { padding: 5px 10px; border-radius: 999px; background: #fff; color: #78350f; font-size: .74rem; box-shadow: 0 4px 10px -6px rgba(120, 53, 15, .5); }
+#st-login-card .rl-chip em { font-style: normal; font-weight: 700; color: #be123c; }
+#st-login-card .rl-list { max-height: 460px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 16px; }
+#st-login-card .rl-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #f1f5f9; }
+#st-login-card .rl-row:last-child { border-bottom: 0; }
+#st-login-card .rl-dev { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #eff6ff; color: #1d4ed8; }
+#st-login-card .rl-main { flex: 1; min-width: 0; }
+#st-login-card .rl-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .88rem; color: #0f172a; }
+#st-login-card .rl-role { padding: 2px 8px; border-radius: 999px; font-size: .64rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+#st-login-card .rl-role.adm { background: #ffe4e6; color: #be123c; }
+#st-login-card .rl-new { padding: 2px 8px; border-radius: 999px; font-size: .64rem; font-weight: 700; background: #fef3c7; color: #b45309; }
+#st-login-card .rl-meta { margin-top: 2px; font-size: .72rem; color: #64748b; overflow-wrap: anywhere; }
+#st-login-card .rl-time { flex: none; text-align: right; display: flex; flex-direction: column; font-size: .78rem; color: #0f172a; }
+#st-login-card .rl-time span { font-size: .68rem; color: #94a3b8; }
+#st-login-card .rl-more { display: block; margin: 12px auto 0; padding: 9px 18px; border: 1px dashed #f59e0b; border-radius: 12px; background: transparent; color: #c2410c; font-weight: 600; cursor: pointer; }
+#st-login-card .rl-empty { padding: 26px 10px; text-align: center; font-size: .85rem; color: #64748b; }
+#st-login-card .rl-empty i { display: block; margin-bottom: 8px; font-size: 1.4rem; color: #94a3b8; }
+#st-login-card .rl-err i { color: #dc2626; }
+@media (max-width: 560px) {
+    #st-login-card .rl-row { flex-wrap: wrap; }
+    #st-login-card .rl-time { width: 100%; flex-direction: row; justify-content: space-between; text-align: left; padding-left: 50px; }
+}
