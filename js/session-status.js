@@ -392,9 +392,39 @@ function countBreakSessionsVeryLate(configAll, rows) {
     return total;
 }
 
+/**
+ * [PERBAIKAN 2026-12-21] Jumlah sesi berlabel "Terlambat" - dihitung PERSIS dari label yang tampil di tabel
+ * (getSessionAttendanceLabel), BUKAN dari r.status.
+ *
+ * Kenapa: r.status adalah status Masuk yang BEKU saat baris pertama disimpan (lihat _determineStatus() di
+ * Attendance.gs). Kalau batas/toleransi di Jadwal Shift berubah sesudahnya, atau nama shift baris itu
+ * tidak dikenali lagi (labelnya jadi kosong), status beku itu masih "Terlambat" padahal tidak ada satu pun
+ * sel berlabel "Terlambat" di tabel -> badge "Terlambat" lebih besar daripada yang kelihatan (mis. badge 5,
+ * di tabel cuma 4). Cara ini sama dengan hitungan "Hadir Terlambat" yang sudah per-label.
+ *
+ * Yang dihitung: sel Masuk, Istirahat, Kembali berlabel "Terlambat" (tingkat paling telat). Pulang tidak ikut,
+ * Izin/Cuti dilewati (isAttendanceRowCountable). abaikanIstirahat = true (TRD) -> hanya Masuk.
+ * Mengembalikan null kalau config belum termuat, supaya pemanggil memakai hitungan lama sementara.
+ */
+function hitungTerlambatSesi(configAll, rows, abaikanIstirahat) {
+    if (!configAll || !Array.isArray(rows)) return null;
+    const fields = abaikanIstirahat ? ['clockIn'] : ['clockIn', 'breakStart', 'breakEnd'];
+    let total = 0;
+    rows.forEach(r => {
+        if (!isAttendanceRowCountable(String(r.status || '').toLowerCase())) return;
+        fields.forEach(field => {
+            if (!r[field]) return;
+            const lbl = getSessionAttendanceLabel(configAll, r.shift, r.date, field, r[field]);
+            if (lbl && lbl.text === 'Terlambat') total++;
+        });
+    });
+    return total;
+}
+
 window.getShiftTypesConfigFull = getShiftTypesConfigFull;
 window.getSessionAttendanceLabel = getSessionAttendanceLabel;
 window.countBreakSessionsVeryLate = countBreakSessionsVeryLate;
+window.hitungTerlambatSesi = hitungTerlambatSesi;
 window.isAttendanceRowCountable = isAttendanceRowCountable;
 
 /**
