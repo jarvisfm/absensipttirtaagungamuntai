@@ -103,7 +103,7 @@ const settings = {
             const adm = adminByDate[t];
             const aksi = adm
                 ? `<span class="st-hl-badge adm">Admin</span><button type="button" class="st-hl-del" title="Hapus" onclick="settings.deleteLibur('${this._hlEsc(adm.id)}')"><i class="fas fa-trash"></i></button>`
-                : '<span class="st-hl-badge">Bawaan</span>';
+                : `<span class="st-hl-badge">Bawaan</span><button type="button" class="st-hl-del" title="Hapus" onclick="settings.deleteLiburBawaan('${this._hlEsc(t)}')"><i class="fas fa-trash"></i></button>`;
             return `<div class="st-hl-row">
                 <div class="st-hl-info"><b>${this._hlEsc(semua[t])}</b><small>${this._hlEsc(this._hlTanggalLabel(t))}</small></div>
                 <div class="st-hl-act">${aksi}</div>
@@ -146,9 +146,24 @@ const settings = {
 
     async deleteLibur(id) {
         const r = ((this.liburData && this.liburData.admin) || []).find(x => String(x.id) === String(id));
-        if (!confirm(`Hapus hari libur "${r ? r.nama : ''}" (${r ? r.tanggal : ''})?\n\nTanggal ini tidak lagi dianggap tanggal merah, kecuali memang ada di kalender nasional/bawaan.`)) return;
+        if (!confirm(`Hapus hari libur "${r ? r.nama : ''}" (${r ? r.tanggal : ''})?\n\nTanggal ini tidak lagi dianggap tanggal merah (termasuk bila ada di kalender nasional/bawaan).`)) return;
         try {
             const res = await api.deleteHariLibur(id);
+            if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menghapus hari libur'); return; }
+            toast.success('Hari libur dihapus');
+            await this.loadLibur();
+        } catch (e) {
+            console.error('Gagal menghapus hari libur:', e);
+            toast.error('Terjadi kesalahan saat menghapus hari libur');
+        }
+    },
+
+    // Hapus tanggal merah bawaan/kalender (yang bukan buatan Admin) - tanggalnya ditandai 'dihapus' di sheet HariLibur.
+    async deleteLiburBawaan(tgl) {
+        const nama = ((this.liburData && this.liburData.semua) || {})[tgl] || '';
+        if (!confirm(`Hapus hari libur "${nama}" (${tgl})?\n\nTanggal ini tidak lagi dianggap tanggal merah di absensi, izin, cuti dan jadwal jaga. Untuk memulihkan, tambahkan lagi tanggal yang sama lewat form Tambah.`)) return;
+        try {
+            const res = await api.deleteHariLibur('', tgl, nama);
             if (!res || !res.success) { toast.error((res && res.error) || 'Gagal menghapus hari libur'); return; }
             toast.success('Hari libur dihapus');
             await this.loadLibur();
