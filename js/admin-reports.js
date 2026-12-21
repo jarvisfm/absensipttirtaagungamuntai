@@ -55,12 +55,12 @@ const adminReports = {
         const id = String(emp.id);
         const sv = this.kuotaServer && this.kuotaServer[id];
         const kuota = sv && sv.izin ? sv.izin.kuota : (this.izinHarianQuota && this.izinHarianQuota.kuota);
-        return PotonganAbsensi.badgeHtml(emp, {
+        return PotonganAbsensi.badgeHtml(emp, PotonganAbsensi.sesuaikanTRD(emp, {
             terlambat: totalTerlambat,
             tidakHadir: totalTidakHadir,
             keluarKantor: PotonganAbsensi.sesiKeluarKantor(rows, cek),
             izinLebih: PotonganAbsensi.izinLebih(this.rawIzin, id, kuota, cek)
-        });
+        }, rows, cek, this.shiftTypesConfigFull));
     },
 
     _kuotaBadgesHtml(empId, small) {
