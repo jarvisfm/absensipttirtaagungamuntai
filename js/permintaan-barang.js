@@ -42,14 +42,17 @@ const permintaanBarang = {
     },
 
     // ── Init ───────────────────────────────────────────────
-    async init() {
+    async init(opsi) {
         const root = this._root();
         if (!root) return;
-        if (!this.ctx) root.innerHTML = '<div class="pb-empty"><i class="fas fa-spinner fa-spin"></i><p>Memuat...</p></div>';
+        // [PERCEPATAN 21 Des 2026] Setelah kirim, data pengguna (ctx) tidak berubah - cukup muat ulang DAFTAR (1 permintaan
+        // ke server, bukan 2). Tampilan langsung berganti ke "Memuat..." supaya tidak terasa menggantung.
+        const hanyaDaftar = !!(opsi && opsi.hanyaDaftar && this.ctx);
+        if (!this.ctx || hanyaDaftar) root.innerHTML = '<div class="pb-empty"><i class="fas fa-spinner fa-spin"></i><p>Memuat...</p></div>';
         this.loading = true;
         this.error = '';
         try {
-            const [c, l] = await Promise.all([api.getPermintaanContext(), api.getPermintaanBarangList()]);
+            const [c, l] = await Promise.all([hanyaDaftar ? Promise.resolve({ success: true, data: this.ctx }) : api.getPermintaanContext(), api.getPermintaanBarangList()]);
             if (!c || !c.success) throw new Error((c && c.error) || 'Gagal memuat data pengguna');
             if (!l || !l.success) throw new Error((l && l.error) || 'Gagal memuat daftar permintaan');
             this.ctx = c.data;
@@ -753,7 +756,7 @@ const permintaanBarang = {
             this.katalog = [];
             this.tab = 'saya';
             // Permintaan SUDAH tersimpan di titik ini - kegagalan memuat ulang daftar tidak boleh tampil sebagai "gagal kirim".
-            try { await this.init(); } catch (e2) { console.error('Gagal memuat ulang daftar permintaan:', e2); }
+            try { await this.init({ hanyaDaftar: true }); } catch (e2) { console.error('Gagal memuat ulang daftar permintaan:', e2); }
         } catch (e) {
             toast.error(e.message || 'Gagal mengirim permintaan');
             if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane"></i> ' + (this.editing ? 'Ajukan Kembali' : 'Kirim Permintaan'); }
