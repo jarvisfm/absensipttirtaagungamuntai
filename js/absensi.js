@@ -1032,7 +1032,7 @@ const absensi = {
                 this.renderHistoryStats(this._getHistoryForSelectedMonth());
                 return;
             }
-            this._historyData = result.data || [];
+            this._historyData = (typeof PotonganAbsensi !== 'undefined') ? PotonganAbsensi.tandaiPulangTRD(result.data || []) : (result.data || []);
             this._historyHasMore = !loadedAll && !!result.hasMore;
 
             // [TAMBAHAN 7 Okt 2026] Tampilkan tabel SEGERA begitu riwayat siap -
@@ -1124,7 +1124,7 @@ const absensi = {
                 if (btn) { btn.disabled = false; btn.textContent = label; }
                 return;
             }
-            this._historyData = result.data || [];
+            this._historyData = (typeof PotonganAbsensi !== 'undefined') ? PotonganAbsensi.tandaiPulangTRD(result.data || []) : (result.data || []);
             this._historyLoadedAllFor = String(effectiveId);
             this._historyHasMore = false;
             this._populateHistoryMonthFilter();
