@@ -854,7 +854,7 @@ const jadwalJagaOperator = {
     async loadAndRender() {
         // Muat data cuti/izin di latar belakang (tidak menahan tampilan jadwal);
         // begitu selesai, penanda cuti/izin langsung dipasang di kartu.
-        this._ensureLeaveIndex().then(() => this._refreshLeaveMarks());
+        this._ensureLeaveIndex().then(() => this._updateSummary());
         if (this.unitKey === 'TRD' && !this.cabangTrd) {
             this._renderNeedCabang();
             return;
@@ -1690,7 +1690,8 @@ const jadwalJagaOperator = {
         const cnt = {};      // id -> jumlah jaga (sesi)
         const cntHari = {};  // id -> jumlah hari terjadwal
         for (let d = 1; d <= days; d++) {
-            const ids = this._dayIds(d, unit);
+            // Petugas yang sedang cuti/izin di hari itu tidak dihitung (hanya jadwal jaganya yang tetap tampil).
+            const ids = this._dayIds(d, unit).filter(id => !this._leaveOn(id, d));
             ids.forEach(id => { cnt[id] = (cnt[id] || 0) + 1; });
             new Set(ids).forEach(id => { cntHari[id] = (cntHari[id] || 0) + 1; });
         }
