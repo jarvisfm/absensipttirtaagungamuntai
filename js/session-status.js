@@ -477,6 +477,24 @@ const PotonganAbsensi = {
         return !!emp && /^trd\b/i.test(String(emp.shift || '').trim());
     },
 
+    // [TAMBAHAN] TRD: sesi Pulang yang kosong (strip) dianggap "Tidak Hadir" bila di hari berikutnya
+    // karyawan itu sudah absen Masuk. Hanya tampilan/hitungan (data asli tidak diubah; baris disalin).
+    // rows = baris absensi SATU karyawan (urutan bebas). Mengembalikan array baru.
+    tandaiPulangTRD(rows) {
+        if (!Array.isArray(rows) || rows.length < 2) return rows;
+        const waktu = v => /^\d{1,2}[:.]\d{2}/.test(String(v || '').trim());
+        const trd = r => r && /^trd\b/i.test(String(r.shift || '').trim());
+        let masukTerakhir = '';
+        rows.forEach(r => { if (trd(r) && waktu(r.clockIn) && String(r.date || '') > masukTerakhir) masukTerakhir = String(r.date); });
+        if (!masukTerakhir) return rows;
+        return rows.map(r => {
+            if (!trd(r) || r._syntheticTidakHadir || String(r.clockOut || '').trim()) return r;
+            if (!waktu(r.clockIn)) return r;
+            if (!(masukTerakhir > String(r.date || ''))) return r;
+            return Object.assign({}, r, { clockOut: 'Tidak Hadir' });
+        });
+    },
+
     // Untuk TRD: koreksi hitungan `hit` (yang dihitung dari semua sesi) supaya cuma Masuk & Pulang.
     // - Terlambat: kurangi sesi Istirahat/Kembali yang berlabel "Terlambat" (ikut terhitung di total pemanggil).
     // - Tidak Hadir: kurangi sesi Istirahat/Kembali yang "Tidak Hadir".
