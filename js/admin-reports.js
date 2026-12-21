@@ -1268,6 +1268,7 @@ const adminReports = {
         let html = '';
         employees.forEach(emp => {
             let rows = [...(attIdx.get(String(emp.id)) || [])];
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             const initials = (emp.name || 'K').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
@@ -1597,6 +1598,7 @@ const adminReports = {
         const jobs = [];
         employees.forEach(emp => {
             let rows = [...(attIdx.get(String(emp.id)) || [])];
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
             rows.forEach(row => {
                 const coords = this._parseLatLng(row.verificationLocation);
@@ -1681,6 +1683,7 @@ const adminReports = {
         let html = '';
         employees.forEach(emp => {
             let rows = [...(attIdx.get(String(emp.id)) || [])];
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             const initials = (emp.name || 'K').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
@@ -2785,6 +2788,7 @@ const adminReports = {
 
         employees.forEach((emp, empIdx) => {
             let rows = (this.rawAttendance || []).filter(r => String(r.userId) === String(emp.id));
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             // Hitungan ringkasan - aturan SAMA dengan badge di layar.
@@ -3477,6 +3481,7 @@ const adminReports = {
         let terlambat = 0, tanpaKabar = 0;
         employees.forEach(emp => {
             let rows = (this.rawAttendance || []).filter(r => String(r.userId) === String(emp.id));
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
             // (26 September 2026) + Istirahat/Kembali berlabel "Terlambat" - lihat
             // countBreakSessionsVeryLate() di session-status.js (sama dgn badge).
