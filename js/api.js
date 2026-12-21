@@ -1543,6 +1543,19 @@ const api = {
     async getSlipGajiSaya() {
         return this.request('getSlipGajiSaya', { ...this._slipAuth() });
     },
+    // Slip Gaji Pegawai Outsourcing (format Koperasi) - lihat SlipOutsourcing.gs
+    async getSlipOutsourcingAdmin(periode) {
+        return this.request('getSlipOutsourcingAdmin', { periode, ...this._slipAuth() });
+    },
+    async saveSlipOutsourcing(data) {
+        return this.request('saveSlipOutsourcing', { ...data, ...this._slipAuth() });
+    },
+    async kirimSlipOutsourcing(data) {
+        return this.request('kirimSlipOutsourcing', { ...data, ...this._slipAuth() });
+    },
+    async getSlipOutsourcingSaya() {
+        return this.request('getSlipOutsourcingSaya', { ...this._slipAuth() });
+    },
     async tambahSlipGaji(data) {
         return this.request('tambahSlipGaji', { ...data, ...this._slipAuth() });
     },
