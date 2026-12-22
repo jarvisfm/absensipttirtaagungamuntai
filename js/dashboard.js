@@ -1018,8 +1018,28 @@ else quickActions.init();
             io.observe(el);
         });
     };
+    // Saat berpindah menu, kartu di halaman yang ditinggalkan dikembalikan ke keadaan awal (tersembunyi) supaya
+    // efek muncul lagi begitu halaman itu dibuka kembali. Dilakukan saat halaman sudah disembunyikan, jadi tidak terlihat.
+    const ulangi = (page) => {
+        page.querySelectorAll(SELECTOR).forEach(el => {
+            if (!el.dataset.taaRevealed) return;
+            el.classList.remove('taa-in');
+            el.classList.add('taa-reveal');
+            el.style.transitionDelay = '';
+            io.observe(el);
+        });
+    };
+    const pantauHalaman = () => {
+        ['page-dashboard', 'page-absensi', 'page-profile'].forEach(id => {
+            const page = document.getElementById(id);
+            if (!page) return;
+            new MutationObserver(() => { if (!page.classList.contains('active')) ulangi(page); })
+                .observe(page, { attributes: true, attributeFilter: ['class'] });
+        });
+    };
     const mulai = () => {
         pasang();
+        pantauHalaman();
         KONTAINER.forEach(sel => {
             const el = document.querySelector(sel);
             if (el) new MutationObserver(pasang).observe(el, { childList: true });
