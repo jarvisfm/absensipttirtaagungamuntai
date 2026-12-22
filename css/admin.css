@@ -855,3 +855,103 @@
         display: none !important;
     }
 }
+
+/* ============================================================
+   FILTER STICKY (catatan menempel) - Data Karyawan, Rekap Absensi, Rekap Cuti & Izin,
+   Approval Surat Tugas, Absen Luar Radius, Jadwal Jaga Operator.
+   Kartu filter ikut menempel di bawah top bar saat halaman di-scroll (desktop & HP).
+   Layar yang benar-benar scroll adalah window, sedangkan .page-content ber-overflow:auto sehingga
+   menjadi "scroll container" semu yang membuat sticky tidak jalan. Karena itu overflow-nya diganti
+   clip (tetap memotong ke samping tapi tidak membuat scroll container) HANYA saat salah satu dari
+   enam halaman ini yang aktif - halaman lain tidak tersentuh.
+   ============================================================ */
+.page-content:has(> .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
+    overflow-x: clip;
+    overflow-y: visible;
+}
+
+#page-employees .employees-filters-card,
+#page-attendance-reports .reports-filters-card,
+#page-leave-reports #leave-panel-rekap .reports-filters-card,
+#page-surat-tugas-approval .reports-filters-card,
+#page-out-of-radius-reports .reports-filters-card,
+#page-jadwal-jaga-operator .jjo-filters {
+    position: sticky;
+    top: calc(var(--taa-topbar-h, 72px) + 8px);
+    z-index: 40;
+    transition: box-shadow .2s ease, background-color .2s ease;
+}
+
+/* Sedikit lebih tegas saat sedang menempel */
+@supports (animation-timeline: scroll()) {
+    #page-employees .employees-filters-card,
+    #page-attendance-reports .reports-filters-card,
+    #page-leave-reports #leave-panel-rekap .reports-filters-card,
+    #page-surat-tugas-approval .reports-filters-card,
+    #page-out-of-radius-reports .reports-filters-card,
+    #page-jadwal-jaga-operator .jjo-filters {
+        animation: taaFilterStuck linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0 120px;
+    }
+    @keyframes taaFilterStuck {
+        to { box-shadow: 0 10px 26px rgba(15, 23, 42, .16); }
+    }
+}
+
+@media (max-width: 768px) {
+    /* Top bar di HP fixed; tingginya sudah diisi JS ke --mobile-topbar-height */
+    #page-employees .employees-filters-card,
+    #page-attendance-reports .reports-filters-card,
+    #page-leave-reports #leave-panel-rekap .reports-filters-card,
+    #page-surat-tugas-approval .reports-filters-card,
+    #page-out-of-radius-reports .reports-filters-card,
+    #page-jadwal-jaga-operator .jjo-filters {
+        top: calc(var(--mobile-topbar-height, 84px) + 4px);
+        /* Filter di HP bertumpuk tinggi; dibatasi agar tidak menutup layar, sisanya bisa digeser di dalam kartu */
+        max-height: 36vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 10px;
+        margin-bottom: var(--spacing-md);
+    }
+    #page-attendance-reports .reports-filters,
+    #page-leave-reports #leave-panel-rekap .reports-filters,
+    #page-surat-tugas-approval .reports-filters,
+    #page-out-of-radius-reports .reports-filters,
+    #page-employees .employees-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    #page-attendance-reports .reports-filters .filter-group,
+    #page-leave-reports #leave-panel-rekap .reports-filters .filter-group,
+    #page-surat-tugas-approval .reports-filters .filter-group,
+    #page-out-of-radius-reports .reports-filters .filter-group,
+    #page-employees .employees-filters .filter-group {
+        min-width: 0;
+    }
+    #page-attendance-reports .reports-filters .filter-group:first-child,
+    #page-surat-tugas-approval .reports-filters .filter-group:first-child,
+    #page-employees .employees-filters .filter-group:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Toolbar & daftar petugas Jadwal Jaga Operator punya position:sticky bawaan yang selama ini tidak aktif
+   (karena .page-content bukan scroll container sebenarnya). Agar tidak tiba-tiba aktif dan bertabrakan
+   dengan filter yang kini menempel, tampilannya dipertahankan seperti sebelumnya. */
+#page-jadwal-jaga-operator .jjo-toolbar,
+#page-jadwal-jaga-operator .jjo-pool {
+    position: static;
+}
+
+/* HP: mobile.css juga memberi overflow-x:hidden pada html & body (menjadikan body scroll container semu).
+   Diganti clip hanya saat salah satu dari enam halaman filter-sticky aktif. */
+@media (max-width: 768px) {
+    html:has(.page-content > .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)),
+    body:has(.page-content > .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
+        overflow-x: clip;
+    }
+}
