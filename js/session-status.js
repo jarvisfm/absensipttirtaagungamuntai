@@ -527,6 +527,45 @@ const PotonganAbsensi = {
         });
     },
 
+    // [TAMBAHAN 22 Des 2026] Sesi yang KOSONG ("-") pada hari yang SUDAH LEWAT dan sudah ada absennya
+    // (mis. Masuk ada, Pulang/Istirahat/Kembali kosong) ditandai 'Tidak Hadir' (hanya di tampilan/hitungan, baris disalin)
+    // -> oleh tampilan diubah menjadi "Terlewat" karena harinya sudah ada absen. Hari tanpa absen sama sekali tidak disentuh.
+    // Hanya sesi yang ada di jadwal shift itu (cfg); TRD & Operator 24 Jam hanya Masuk & Pulang.
+    // Hari ini tidak disentuh; shift yang melewati tengah malam baru dinilai setelah 2 hari (Pulang-nya di pagi berikutnya).
+    tandaiTerlewat(rows, cfg, todayYMD) {
+        if (!Array.isArray(rows) || !rows.length || !cfg) return rows;
+        const today = todayYMD || ((typeof dateTime !== 'undefined' && dateTime.getLocalDate) ? dateTime.getLocalDate() : '');
+        if (!today) return rows;
+        const tambah = (d, n) => { const t = new Date(String(d) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().substring(0, 10); };
+        const waktu = v => /^\d{1,2}[:.]\d{2}/.test(String(v || '').trim());
+        return rows.map(r => {
+            if (!r || r._syntheticTidakHadir || r._syntheticLibur) return r;
+            const tgl = String(r.date || '').substring(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) return r;
+            if (!isAttendanceRowCountable(String(r.status || '').toLowerCase())) return r;
+            if (!['clockIn', 'breakStart', 'breakEnd', 'clockOut'].some(f => waktu(r[f]))) return r;
+            const group = _groupForShiftRaw(cfg, r.shift, tgl);
+            const sessions = group && group.sessions;
+            if (!sessions || !sessions.length) return r;
+            const shiftStr = String(r.shift || '').trim();
+            const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(shiftStr);
+            const sesiMasuk = sessions.find(s => s.field === 'clockIn'), sesiPulang = sessions.find(s => s.field === 'clockOut');
+            const mMasuk = sesiMasuk ? _toMinutesSafe(sesiMasuk.time) : null, mPulang = sesiPulang ? _toMinutesSafe(sesiPulang.time) : null;
+            const lewatTengahMalam = mMasuk != null && mPulang != null && mPulang < mMasuk;
+            const batas = tambah(tgl, lewatTengahMalam ? 2 : 1);
+            if (today < batas) return r;
+            let salin = null;
+            ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(f => {
+                if (String(r[f] || '').trim()) return;
+                if (duaSesi && (f === 'breakStart' || f === 'breakEnd')) return;
+                if (!sessions.some(s => s.field === f)) return;
+                if (!salin) salin = Object.assign({}, r);
+                salin[f] = 'Tidak Hadir';
+            });
+            return salin || r;
+        });
+    },
+
     // Untuk TRD: koreksi hitungan `hit` (yang dihitung dari semua sesi) supaya cuma Masuk & Pulang.
     // - Terlambat: kurangi sesi Istirahat/Kembali yang berlabel "Terlambat" (ikut terhitung di total pemanggil).
     // - Tidak Hadir: kurangi sesi Istirahat/Kembali yang "Tidak Hadir".
