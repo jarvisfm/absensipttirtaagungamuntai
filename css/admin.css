@@ -865,12 +865,14 @@
    clip (tetap memotong ke samping tapi tidak membuat scroll container) HANYA saat salah satu dari
    enam halaman ini yang aktif - halaman lain tidak tersentuh.
    ============================================================ */
-.page-content:has(> .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
+.page-content:has(> .page.active:is(#page-employees, #page-karyawan, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
     overflow-x: clip;
     overflow-y: visible;
 }
 
 #page-employees .employees-filters-card,
+
+#page-karyawan .employees-filters-card,
 #page-attendance-reports .reports-filters-card,
 #page-leave-reports #leave-panel-rekap .reports-filters-card,
 #page-surat-tugas-approval .reports-filters-card,
@@ -885,6 +887,7 @@
 /* Sedikit lebih tegas saat sedang menempel */
 @supports (animation-timeline: scroll()) {
     #page-employees .employees-filters-card,
+    #page-karyawan .employees-filters-card,
     #page-attendance-reports .reports-filters-card,
     #page-leave-reports #leave-panel-rekap .reports-filters-card,
     #page-surat-tugas-approval .reports-filters-card,
@@ -902,6 +905,7 @@
 @media (max-width: 768px) {
     /* Top bar di HP fixed; tingginya sudah diisi JS ke --mobile-topbar-height */
     #page-employees .employees-filters-card,
+    #page-karyawan .employees-filters-card,
     #page-attendance-reports .reports-filters-card,
     #page-leave-reports #leave-panel-rekap .reports-filters-card,
     #page-surat-tugas-approval .reports-filters-card,
@@ -920,7 +924,8 @@
     #page-leave-reports #leave-panel-rekap .reports-filters,
     #page-surat-tugas-approval .reports-filters,
     #page-out-of-radius-reports .reports-filters,
-    #page-employees .employees-filters {
+    #page-employees .employees-filters,
+    #page-karyawan .employees-filters {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 8px;
@@ -929,12 +934,14 @@
     #page-leave-reports #leave-panel-rekap .reports-filters .filter-group,
     #page-surat-tugas-approval .reports-filters .filter-group,
     #page-out-of-radius-reports .reports-filters .filter-group,
-    #page-employees .employees-filters .filter-group {
+    #page-employees .employees-filters .filter-group,
+    #page-karyawan .employees-filters .filter-group {
         min-width: 0;
     }
     #page-attendance-reports .reports-filters .filter-group:first-child,
     #page-surat-tugas-approval .reports-filters .filter-group:first-child,
-    #page-employees .employees-filters .filter-group:first-child {
+    #page-employees .employees-filters .filter-group:first-child,
+    #page-karyawan .employees-filters .filter-group:first-child {
         grid-column: 1 / -1;
     }
 }
@@ -950,8 +957,8 @@
 /* HP: mobile.css juga memberi overflow-x:hidden pada html & body (menjadikan body scroll container semu).
    Diganti clip hanya saat salah satu dari enam halaman filter-sticky aktif. */
 @media (max-width: 768px) {
-    html:has(.page-content > .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)),
-    body:has(.page-content > .page.active:is(#page-employees, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
+    html:has(.page-content > .page.active:is(#page-employees, #page-karyawan, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)),
+    body:has(.page-content > .page.active:is(#page-employees, #page-karyawan, #page-attendance-reports, #page-leave-reports, #page-surat-tugas-approval, #page-out-of-radius-reports, #page-jadwal-jaga-operator)) {
         overflow-x: clip;
     }
 }
