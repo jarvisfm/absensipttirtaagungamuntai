@@ -1165,6 +1165,7 @@ const adminReports = {
         if (this._jadwalWajibKey === key && this._jadwalWajib) return;
         try {
             const r = await api.getJadwalWajibRekap(from, to);
+            await this._muatTanggalMerah(from, to);
             if (r && r.success !== false && r.data && r.data.byUser) {
                 this._jadwalWajib = r.data.byUser;
                 this._jadwalSesi = r.data.sesi || {};
@@ -1175,6 +1176,36 @@ const adminReports = {
                 if (now.from + '|' + now.to === key) this.renderAttendanceReports();
             }
         } catch (e) { console.error('Gagal memuat jadwal wajib absen:', e); }
+    },
+
+    // Tanggal merah nasional untuk tahun-tahun pada rentang filter (dipakai badge Hadir & Total).
+    async _muatTanggalMerah(from, to) {
+        try {
+            const peta = {};
+            const y1 = parseInt(String(from).substring(0, 4), 10), y2 = parseInt(String(to).substring(0, 4), 10);
+            for (let y = y1; y <= y2 && y - y1 < 3; y++) {
+                const res = await api.getHolidayDates(y);
+                if (res && res.success && res.data) Object.assign(peta, res.data);
+            }
+            this._tanggalMerah = peta;
+        } catch (e) { this._tanggalMerah = {}; }
+    },
+
+    // Jumlah tanggal merah pada rentang filter yang belum punya baris absensi - sama dengan baris "Tanggal Merah"
+    // di Riwayat Absensi karyawan (tidak berlaku untuk Jenis Jadwal berjadwal jaga/rosterCheck).
+    _hitungTanggalMerah(emp, existingRows, month, dateFrom, dateTo) {
+        const range = this._attendanceFetchRange();
+        if (!range.from || !range.to || !this._tanggalMerah) return 0;
+        const cfg = this.shiftTypesConfigFull && this.shiftTypesConfigFull[emp.shift];
+        if (!cfg || cfg.rosterCheck) return 0;
+        const ada = new Set((existingRows || []).map(r => r.date));
+        return Object.keys(this._tanggalMerah).filter(d => {
+            if (d < range.from || d > range.to || ada.has(d)) return false;
+            if (month && !d.startsWith(month)) return false;
+            if (dateFrom && d < dateFrom) return false;
+            if (dateTo && d > dateTo) return false;
+            return true;
+        }).length;
     },
 
     // Baris SEMU "Tidak Hadir" untuk tanggal wajib absen (menurut jadwal) yang tidak punya baris apa pun
@@ -1359,6 +1390,7 @@ const adminReports = {
             const tidakHadirRows = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
             totalTidakHadir += tidakHadirRows.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRows.filter(r => !r._belumAbsen).length;
+            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
             rows = [...rows, ...tidakHadirRows];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -1767,6 +1799,7 @@ const adminReports = {
             const tidakHadirRowsM = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
             totalTidakHadir += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
+            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
             rows = [...rows, ...tidakHadirRowsM];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
