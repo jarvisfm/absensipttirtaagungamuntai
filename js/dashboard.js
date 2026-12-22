@@ -983,3 +983,38 @@ window.quickActions = {
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => quickActions.init());
 else quickActions.init();
+
+// [TAMBAHAN 2026-12-22] Scroll reveal kartu Dashboard karyawan (gaya di dashboard-modern.css, kelas .taa-reveal).
+// Kartu yang sudah terlihat saat halaman dibuka langsung tampil; yang di bawah layar muncul begitu di-scroll sampai.
+(function () {
+    if (!('IntersectionObserver' in window)) return;
+    const SELECTOR = '#page-dashboard .dashboard-grid > .dashboard-card';
+    const io = new IntersectionObserver((entries) => {
+        const masuk = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
+        masuk.forEach((e, i) => {
+            const el = e.target;
+            io.unobserve(el);
+            el.style.transitionDelay = Math.min(i, 3) * 90 + 'ms';
+            requestAnimationFrame(() => {
+                el.classList.add('taa-in');
+                // Hapus jeda setelah selesai supaya transisi bawaan kartu (mis. hover) tidak ikut tertunda.
+                setTimeout(() => { el.style.transitionDelay = ''; }, 900 + i * 90);
+            });
+        });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    const pasang = () => {
+        document.querySelectorAll(SELECTOR).forEach(el => {
+            if (el.dataset.taaRevealed) return;
+            el.dataset.taaRevealed = '1';
+            el.classList.add('taa-reveal');
+            io.observe(el);
+        });
+    };
+    const mulai = () => {
+        pasang();
+        const grid = document.querySelector('#page-dashboard .dashboard-grid');
+        if (grid) new MutationObserver(pasang).observe(grid, { childList: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai);
+    else mulai();
+})();
