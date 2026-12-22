@@ -1262,6 +1262,18 @@ const adminReports = {
     },
 
     // Badge "Tidak Hadir" per sesi untuk hari terjadwal tanpa absen. TRD & Operator 24 Jam hanya Masuk & Pulang.
+    // [TAMBAHAN 22 Des 2026] Sesi yang literal "Tidak Hadir" pada hari yang SUDAH ada absennya (mis. Masuk ada, Pulang tidak)
+    // ditampilkan & dihitung "Terlewat". "Tidak Hadir" hanya untuk hari tanpa absen sama sekali.
+    _adaAbsenHari(row) {
+        return !!row && ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].some(f => row[f] && row[f] !== 'Tidak Hadir');
+    },
+    _teksSesi(row, v) {
+        if (v === 'Tidak Hadir' && this._adaAbsenHari(row)) {
+            return '<span style="color:#B45309;font-weight:600;"><i class="fas fa-hourglass-end"></i> Terlewat</span>';
+        }
+        return v || '–';
+    },
+
     _sesiTidakHadir(emp) {
         const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(String((emp && emp.shift) || '').trim());
         const badge = '<span style="display:inline-block;white-space:nowrap;background:#FEE2E2;color:#B91C1C;padding:4px 10px;border-radius:20px;font-weight:600;font-size:0.72rem;"><i class="fas fa-user-xmark"></i> Tidak Hadir</span>';
@@ -1371,14 +1383,16 @@ const adminReports = {
             // disetujui - lihat Spk.gs) dihitung sebagai Hadir juga,
             // ditambahkan ke totalHadir yang sudah dihitung di atas.
             let totalTidakHadir = 0;
+            let totalTerlewat = 0; // sesi tidak diabsen pada hari yang sudah ada absennya
             rows.forEach(r => {
+                const adaAbsenHari = this._adaAbsenHari(r);
                 // Badge Hadir dihitung per HARI (sama dengan Riwayat Absensi karyawan, absensi.js): hari yang punya
                 // sesi "Hadir (Kendala Teknis)"/"SPK" cuma +1 dan hanya kalau harinya belum terhitung lewat status.
                 const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
                 let adaSesiHadirKhusus = false;
                 ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                     const val = r[field];
-                    if (val === 'Tidak Hadir') totalTidakHadir++;
+                    if (val === 'Tidak Hadir') { if (adaAbsenHari) totalTerlewat++; else totalTidakHadir++; }
                     else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') adaSesiHadirKhusus = true;
                 });
                 if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
@@ -1414,9 +1428,10 @@ const adminReports = {
                                 <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-weight:500;">Terlambat: ${totalTerlambat}</span>
                                 <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
                                 <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
+${totalTerlewat ? `<span style="background:#F1F5F9;color:#475569;padding:3px 10px;border-radius:20px;font-weight:500;" title="Sesi yang terlewat (tidak diabsen) pada hari yang sudah ada absennya">Terlewat: ${totalTerlewat}</span>` : ''}
                                 <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
                                 ${this._kuotaBadgesHtml(emp.id)}
-                                ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir, rows)}
+                                ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir + totalTerlewat, rows)}
                             </div>
                         </div>
                     </td>
@@ -1637,10 +1652,10 @@ const adminReports = {
                         <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
                             <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}${dinasLuarBadge}${this._jadwalChipHtml(emp, row.date)}</td>
                             <td style="padding:10px 12px;font-size:0.82rem;">${row.shift || '-'}</td>
-                            <td style="padding:10px 12px;font-weight:600;color:#10b981;">${row.clockIn || '–'}${sessionStatusHtml('clockIn', row.clockIn)}${sessionGps('clockInLocation')}${oorBadge('clockIn')}${oowBadge('clockIn')}${this._reAbsenBadge(row, 'clockIn')}</td>
-                            <td style="padding:10px 12px;color:var(--text-muted);">${row.breakStart || '–'}${sessionStatusHtml('breakStart', row.breakStart)}${sessionGps('breakStartLocation')}${oorBadge('breakStart')}${oowBadge('breakStart')}${this._reAbsenBadge(row, 'breakStart')}</td>
-                            <td style="padding:10px 12px;color:var(--text-muted);">${row.breakEnd || '–'}${sessionStatusHtml('breakEnd', row.breakEnd)}${sessionGps('breakEndLocation')}${oorBadge('breakEnd')}${oowBadge('breakEnd')}${this._reAbsenBadge(row, 'breakEnd')}</td>
-                            <td style="padding:10px 12px;font-weight:600;color:#EF4444;">${row.clockOut || '–'}${sessionStatusHtml('clockOut', row.clockOut)}${sessionGps('clockOutLocation')}${oorBadge('clockOut')}${oowBadge('clockOut')}${this._reAbsenBadge(row, 'clockOut')}</td>
+                            <td style="padding:10px 12px;font-weight:600;color:#10b981;">${this._teksSesi(row, row.clockIn)}${sessionStatusHtml('clockIn', row.clockIn)}${sessionGps('clockInLocation')}${oorBadge('clockIn')}${oowBadge('clockIn')}${this._reAbsenBadge(row, 'clockIn')}</td>
+                            <td style="padding:10px 12px;color:var(--text-muted);">${this._teksSesi(row, row.breakStart)}${sessionStatusHtml('breakStart', row.breakStart)}${sessionGps('breakStartLocation')}${oorBadge('breakStart')}${oowBadge('breakStart')}${this._reAbsenBadge(row, 'breakStart')}</td>
+                            <td style="padding:10px 12px;color:var(--text-muted);">${this._teksSesi(row, row.breakEnd)}${sessionStatusHtml('breakEnd', row.breakEnd)}${sessionGps('breakEndLocation')}${oorBadge('breakEnd')}${oowBadge('breakEnd')}${this._reAbsenBadge(row, 'breakEnd')}</td>
+                            <td style="padding:10px 12px;font-weight:600;color:#EF4444;">${this._teksSesi(row, row.clockOut)}${sessionStatusHtml('clockOut', row.clockOut)}${sessionGps('clockOutLocation')}${oorBadge('clockOut')}${oowBadge('clockOut')}${this._reAbsenBadge(row, 'clockOut')}</td>
                             <td style="padding:10px 12px;font-size:0.75rem;max-width:160px;">${lokasiHtml}</td>
                             <td style="padding:10px 12px;">${fotoHtml}${faceReviewBadge}</td>
                         </tr>
@@ -1799,14 +1814,16 @@ const adminReports = {
             // Teknis)"/"SPK" - lihat komentar lengkap di versi desktop
             // (renderAttendanceReports) di atas, logikanya sama persis.
             let totalTidakHadir = 0;
+            let totalTerlewat = 0; // sesi tidak diabsen pada hari yang sudah ada absennya
             rows.forEach(r => {
+                const adaAbsenHari = this._adaAbsenHari(r);
                 // Badge Hadir dihitung per HARI (sama dengan Riwayat Absensi karyawan, absensi.js): hari yang punya
                 // sesi "Hadir (Kendala Teknis)"/"SPK" cuma +1 dan hanya kalau harinya belum terhitung lewat status.
                 const sudahTerhitungHadir = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase());
                 let adaSesiHadirKhusus = false;
                 ['clockIn','breakStart','breakEnd','clockOut'].forEach(field => {
                     const val = r[field];
-                    if (val === 'Tidak Hadir') totalTidakHadir++;
+                    if (val === 'Tidak Hadir') { if (adaAbsenHari) totalTerlewat++; else totalTidakHadir++; }
                     else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') adaSesiHadirKhusus = true;
                 });
                 if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
@@ -1836,9 +1853,10 @@ const adminReports = {
                         <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-weight:500;">Terlambat: ${totalTerlambat}</span>
                         <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
                         <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
+${totalTerlewat ? `<span style="background:#F1F5F9;color:#475569;padding:3px 10px;border-radius:20px;font-weight:500;" title="Sesi yang terlewat (tidak diabsen) pada hari yang sudah ada absennya">Terlewat: ${totalTerlewat}</span>` : ''}
                         <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
                         ${this._kuotaBadgesHtml(emp.id)}
-                        ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir, rows)}
+                        ${this._potonganBadgeHtml(emp, month, dateFrom, dateTo, totalTerlambat, totalTidakHadir + totalTerlewat, rows)}
                     </div>
             `;
 
@@ -2007,10 +2025,10 @@ const adminReports = {
                             </div>
                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px;">
                                 <div>Shift: <span style="color:var(--text-primary,#111);">${row.shift || '-'}</span></div>
-                                <div>Masuk: <span style="color:#10b981;font-weight:600;">${row.clockIn || '–'}</span>${sessionStatusHtmlM('clockIn', row.clockIn)}${sessionGps('clockInLocation')}${oorBadgeM('clockIn')}${oowBadgeM('clockIn')}${this._reAbsenBadge(row, 'clockIn')}</div>
-                                <div>Istirahat: ${row.breakStart || '–'}${sessionStatusHtmlM('breakStart', row.breakStart)}${sessionGps('breakStartLocation')}${oorBadgeM('breakStart')}${oowBadgeM('breakStart')}${this._reAbsenBadge(row, 'breakStart')}</div>
-                                <div>Kembali: ${row.breakEnd || '–'}${sessionStatusHtmlM('breakEnd', row.breakEnd)}${sessionGps('breakEndLocation')}${oorBadgeM('breakEnd')}${oowBadgeM('breakEnd')}${this._reAbsenBadge(row, 'breakEnd')}</div>
-                                <div>Pulang: <span style="color:#EF4444;font-weight:600;">${row.clockOut || '–'}</span>${sessionStatusHtmlM('clockOut', row.clockOut)}${sessionGps('clockOutLocation')}${oorBadgeM('clockOut')}${oowBadgeM('clockOut')}${this._reAbsenBadge(row, 'clockOut')}</div>
+                                <div>Masuk: <span style="color:#10b981;font-weight:600;">${this._teksSesi(row, row.clockIn)}</span>${sessionStatusHtmlM('clockIn', row.clockIn)}${sessionGps('clockInLocation')}${oorBadgeM('clockIn')}${oowBadgeM('clockIn')}${this._reAbsenBadge(row, 'clockIn')}</div>
+                                <div>Istirahat: ${this._teksSesi(row, row.breakStart)}${sessionStatusHtmlM('breakStart', row.breakStart)}${sessionGps('breakStartLocation')}${oorBadgeM('breakStart')}${oowBadgeM('breakStart')}${this._reAbsenBadge(row, 'breakStart')}</div>
+                                <div>Kembali: ${this._teksSesi(row, row.breakEnd)}${sessionStatusHtmlM('breakEnd', row.breakEnd)}${sessionGps('breakEndLocation')}${oorBadgeM('breakEnd')}${oowBadgeM('breakEnd')}${this._reAbsenBadge(row, 'breakEnd')}</div>
+                                <div>Pulang: <span style="color:#EF4444;font-weight:600;">${this._teksSesi(row, row.clockOut)}</span>${sessionStatusHtmlM('clockOut', row.clockOut)}${sessionGps('clockOutLocation')}${oorBadgeM('clockOut')}${oowBadgeM('clockOut')}${this._reAbsenBadge(row, 'clockOut')}</div>
                             </div>
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                                 <div style="flex:1;min-width:0;">${lokasiHtml}</div>
