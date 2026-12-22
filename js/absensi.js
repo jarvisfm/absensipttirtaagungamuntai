@@ -1234,7 +1234,12 @@ const absensi = {
         let totalHadir = rows.filter(r => ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase())).length;
         const tidakHadirRows = this._buildTidakHadirRows(rows);
         const hariTidakHadir = tidakHadirRows.filter(r => !r._belumAbsen).length;
-        const totalHari = rows.length + hariTidakHadir;
+        // Tanggal merah (baris "Tanggal Merah: ..." di tabel) dihitung Hadir & masuk Total hari.
+        const bulanDipilih = document.getElementById('attendance-history-month')?.value || '';
+        const hariMerah = this._buildSyntheticLiburRows(rows, bulanDipilih, this._shiftTypesConfigFullCache || null,
+            (this._holidayDatesCacheByYear || {})[bulanDipilih.split('-')[0]] || {}).filter(r => r._liburIsHoliday).length;
+        totalHadir += hariMerah;
+        const totalHari = rows.length + hariTidakHadir + hariMerah;
 
         // "Hadir Terlambat" - beda dari "Terlambat" di atas (yang cuma
         // merefleksikan status keseluruhan hari, pada praktiknya cuma
@@ -1549,6 +1554,7 @@ const absensi = {
             this._holidayDatesCacheByYear[year] = (res && res.success && res.data) ? res.data : {};
             this._holidayDatesFetchingYear = null;
             this.renderHistory(this._getHistoryForSelectedMonth());
+            this.renderHistoryStats(this._getHistoryForSelectedMonth());
         }).catch(() => { this._holidayDatesFetchingYear = null; });
     },
 
