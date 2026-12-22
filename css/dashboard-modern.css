@@ -357,3 +357,38 @@
     #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal { transition: none; }
     #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal:not(.taa-in) { opacity: 1; transform: none; }
 }
+
+/* [TAMBAHAN 2026-12-22] Efek loading kartu Statistik Kehadiran: progress bar halus + shimmer angka. */
+#page-dashboard .stats-card { position: relative; }
+#page-dashboard .stats-card .stats-progress {
+    position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 3;
+    background: rgba(234, 88, 12, .10); opacity: 1; transition: opacity .45s ease;
+}
+#page-dashboard .stats-card .stats-progress.selesai { opacity: 0; pointer-events: none; }
+#page-dashboard .stats-card .stats-progress > i {
+    display: block; height: 100%; width: 0; border-radius: 0 3px 3px 0;
+    background: linear-gradient(90deg, #f59e0b, #ea580c, #f59e0b); background-size: 200% 100%;
+    box-shadow: 0 0 8px rgba(234, 88, 12, .45);
+    transition: width .5s cubic-bezier(.22, .61, .36, 1);
+    animation: taa-stat-geser 1.4s linear infinite;
+}
+@keyframes taa-stat-geser { to { background-position: -200% 0; } }
+@keyframes taa-stat-kilau { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes taa-stat-denyut { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+#page-dashboard .stats-card .legend-value,
+#page-dashboard .stats-card .donut-value { transition: color .35s ease, background-color .35s ease; }
+#page-dashboard .stats-card.stats-loading .legend-value,
+#page-dashboard .stats-card.stats-loading .donut-value {
+    color: transparent; border-radius: 8px; user-select: none;
+    background: linear-gradient(90deg, rgba(148, 163, 184, .16) 25%, rgba(148, 163, 184, .34) 50%, rgba(148, 163, 184, .16) 75%);
+    background-size: 200% 100%; animation: taa-stat-kilau 1.3s ease-in-out infinite;
+}
+#page-dashboard .stats-card.stats-loading .donut-fill { opacity: 0 !important; }
+#page-dashboard .stats-card.stats-loading .donut-chart svg { animation: taa-stat-denyut 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+    #page-dashboard .stats-card .stats-progress > i { animation: none; transition: none; }
+    #page-dashboard .stats-card.stats-loading .legend-value,
+    #page-dashboard .stats-card.stats-loading .donut-value,
+    #page-dashboard .stats-card.stats-loading .donut-chart svg { animation: none; }
+}
