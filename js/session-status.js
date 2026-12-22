@@ -545,10 +545,12 @@ const PotonganAbsensi = {
             if (!isAttendanceRowCountable(String(r.status || '').toLowerCase())) return r;
             if (!['clockIn', 'breakStart', 'breakEnd', 'clockOut'].some(f => waktu(r[f]))) return r;
             const group = _groupForShiftRaw(cfg, r.shift, tgl);
-            const sessions = group && group.sessions;
-            if (!sessions || !sessions.length) return r;
+            const sessions = (group && group.sessions) || [];
             const shiftStr = String(r.shift || '').trim();
+            const semuaSesi = /^(trd|reguler)\b/i.test(shiftStr); // TRD & Reguler: keempat sesi bisa Terlewat
+            if (!semuaSesi && !sessions.length) return r;
             const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(shiftStr);
+            const trd = semuaSesi;
             const sesiMasuk = sessions.find(s => s.field === 'clockIn'), sesiPulang = sessions.find(s => s.field === 'clockOut');
             const mMasuk = sesiMasuk ? _toMinutesSafe(sesiMasuk.time) : null, mPulang = sesiPulang ? _toMinutesSafe(sesiPulang.time) : null;
             const lewatTengahMalam = mMasuk != null && mPulang != null && mPulang < mMasuk;
@@ -557,8 +559,9 @@ const PotonganAbsensi = {
             let salin = null;
             ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(f => {
                 if (String(r[f] || '').trim()) return;
-                if (duaSesi && (f === 'breakStart' || f === 'breakEnd')) return;
-                if (!sessions.some(s => s.field === f)) return;
+                // TRD & Reguler: Istirahat/Kembali juga ditandai (walau potongan TRD tetap hanya Masuk & Pulang - lihat sesuaikanTRD).
+                if (!trd && duaSesi && (f === 'breakStart' || f === 'breakEnd')) return;
+                if (!trd && !sessions.some(s => s.field === f)) return;
                 if (!salin) salin = Object.assign({}, r);
                 salin[f] = 'Tidak Hadir';
             });
