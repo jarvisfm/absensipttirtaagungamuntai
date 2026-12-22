@@ -434,6 +434,7 @@ window.isAttendanceRowCountable = isAttendanceRowCountable;
  * Tarif mengikuti kategori karyawan (status pekerjaan + jabatan/role). Hanya ESTIMASI untuk tampilan.
  */
 const PotonganAbsensi = {
+    POTONGAN_HITUNG_TERLAMBAT: false, // Terlambat tidak ikut potongan per kali
     TARIF: {
         manajer:     { label: 'Manajer',             hari: 257000, kali: 64250 },
         kepalaspi:   { label: 'Kepala SPI',          hari: 257000, kali: 64250 },
@@ -572,16 +573,28 @@ const PotonganAbsensi = {
     // - Izin Keluar Kantor: hanya sesi Masuk & Pulang.
     // rows = baris absensi periode; cek = filter tanggal; cfg = config shift lengkap (boleh null).
     sesuaikanTRD(emp, hit, rows, cek, cfg) {
-        // Hari "Terjadwal, tidak ada absen": TRD & Operator 24 Jam = 2 sesi (Masuk, Pulang), selain itu 4 sesi.
+        // Hari "Terjadwal, tidak ada absen": TRD & Operator 24 Jam = 2 sesi (Masuk, Pulang); selain itu sebanyak sesi
+        // shift itu pada hari tsb menurut menu Jadwal Shift (mis. Reguler 4 sesi, Jumat 2 sesi). Tiap sesi = 1 kali.
         // hit.tidakHadir sudah memuat 1 kali per hari, jadi di sini hanya ditambah selisihnya.
         const duaSesi = this.isTRD(emp) || /^operator\s*-?\s*24\s*jam/i.test(String((emp && emp.shift) || '').trim());
-        const hariKosong = (rows || []).filter(r => r && r._syntheticTidakHadir && !r._belumAbsen && cek(String(r.date || ''))).length;
-        hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + hariKosong * ((duaSesi ? 2 : 4) - 1) });
-        if (!this.isTRD(emp)) return hit;
+        let tambahan = 0;
+        (rows || []).forEach(r => {
+            if (!r || !r._syntheticTidakHadir || r._belumAbsen || !cek(String(r.date || ''))) return;
+            let n = 4;
+            if (duaSesi) n = 2;
+            else if (cfg) {
+                const g = _groupForShiftRaw(cfg, r.shift || (emp && emp.shift), String(r.date || '').substring(0, 10));
+                if (g && g.sessions && g.sessions.length) n = g.sessions.length;
+            }
+            tambahan += Math.max(1, n) - 1;
+        });
+        hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + tambahan });
+        if (!duaSesi) return hit;
         // TRD: Pulang yang kosong pada tanggal yang sudah lewat tetap dihitung 1 kali, walau belum ada Masuk
         // sesudahnya (hari ini tidak dihitung). Yang sudah ditandai "Tidak Hadir" tidak terhitung dua kali.
+        // TRD & Operator 24 Jam: hanya sesi Masuk & Pulang yang dihitung (Istirahat/Kembali diabaikan).
         const hariIni = new Date(Date.now() + 8 * 3600000).toISOString().substring(0, 10); // tanggal WITA
-        const pulangKosong = (rows || []).filter(r => r && !r._syntheticTidakHadir && /^\d{1,2}[:.]\d{2}/.test(String(r.clockIn || '').trim())
+        const pulangKosong = !this.isTRD(emp) ? 0 : (rows || []).filter(r => r && !r._syntheticTidakHadir && /^\d{1,2}[:.]\d{2}/.test(String(r.clockIn || '').trim())
             && !String(r.clockOut || '').trim() && String(r.date || '') < hariIni && cek(String(r.date || ''))).length;
         hit = Object.assign({}, hit, { tidakHadir: (hit.tidakHadir || 0) + pulangKosong });
         let brkLate = 0, brkTH = 0, kk = 0;
@@ -610,9 +623,11 @@ const PotonganAbsensi = {
         const kat = this.kategori(emp);
         if (!kat) return '';
         const t = this.TARIF[kat];
-        const kali = (hit.terlambat || 0) + (hit.tidakHadir || 0) + (hit.keluarKantor || 0);
+        // Potongan per kali = Izin Keluar Kantor + Terlewat + Tidak Hadir (tiap sesi = 1 kali; hit.tidakHadir sudah memuat Terlewat).
+        // Terlambat TIDAK dipotong (ubah POTONGAN_HITUNG_TERLAMBAT ke true bila kebijakan berubah).
+        const kali = (this.POTONGAN_HITUNG_TERLAMBAT ? (hit.terlambat || 0) : 0) + (hit.tidakHadir || 0) + (hit.keluarKantor || 0);
         const total = kali * t.kali + (hit.izinLebih || 0) * t.hari;
-        const rinci = `${t.label}: Rp ${t.kali.toLocaleString('id-ID')}/kali x ${kali} (Terlambat ${hit.terlambat || 0}, Tidak Hadir ${hit.tidakHadir || 0}, Izin Keluar Kantor ${hit.keluarKantor || 0}) + Rp ${t.hari.toLocaleString('id-ID')}/hari x ${hit.izinLebih || 0} hari Izin Harian melebihi kuota`;
+        const rinci = `${t.label}: Rp ${t.kali.toLocaleString('id-ID')}/kali x ${kali} (Tidak Hadir + Terlewat ${hit.tidakHadir || 0}, Izin Keluar Kantor ${hit.keluarKantor || 0}${this.POTONGAN_HITUNG_TERLAMBAT ? ', Terlambat ' + (hit.terlambat || 0) : ''}) + Rp ${t.hari.toLocaleString('id-ID')}/hari x ${hit.izinLebih || 0} hari Izin Harian melebihi kuota`;
         return `<span title="${rinci}" style="background:#EDE9FE;color:#5B21B6;padding:3px 10px;border-radius:20px;font-weight:600;"><i class="fas fa-money-bill-wave" style="margin-right:4px;"></i>Estimasi Potongan ${this.rupiah(total)}</span>`;
     }
 };
