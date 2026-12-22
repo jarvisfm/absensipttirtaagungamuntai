@@ -1321,7 +1321,7 @@ const adminReports = {
         let html = '';
         employees.forEach(emp => {
             let rows = [...(attIdx.get(String(emp.id)) || [])];
-            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiTerlewat(PotonganAbsensi.tandaiPulangTRD(rows), this.shiftTypesConfigFull);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             const initials = (emp.name || 'K').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
@@ -1769,7 +1769,7 @@ ${totalTerlewat ? `<span style="background:#F1F5F9;color:#475569;padding:3px 10p
         let html = '';
         employees.forEach(emp => {
             let rows = [...(attIdx.get(String(emp.id)) || [])];
-            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiPulangTRD(rows);
+            if (typeof PotonganAbsensi !== 'undefined') rows = PotonganAbsensi.tandaiTerlewat(PotonganAbsensi.tandaiPulangTRD(rows), this.shiftTypesConfigFull);
             rows = this._applyAttendanceDateFilters(rows, month, dateFrom, dateTo);
 
             const initials = (emp.name || 'K').split(' ').map(w => w[0]).join('').substring(0, 2).toUpperCase();
