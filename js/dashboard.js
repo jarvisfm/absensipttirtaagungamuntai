@@ -361,7 +361,8 @@ const dashboard = {
         }
 
         const HADIR = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'];
-        let present = rows.filter(a => HADIR.includes(low(a.status))).length + hariMerah;
+        // [DIUBAH 22 Desember 2026] Tanggal merah TIDAK dihitung sebagai Hadir (sama dengan badge Hadir di Riwayat Absensi & Rekap admin).
+        let present = rows.filter(a => HADIR.includes(low(a.status))).length;
         let absent = 0;
         rows.forEach(r => {
             let khusus = false;
@@ -379,7 +380,8 @@ const dashboard = {
             if (t !== null) late = t;
         }
 
-        const total = rows.length + hariTidakHadir + hariMerah;
+        // Tanggal merah juga tidak masuk pembagi persentase, supaya karyawan yang hadir di semua hari kerja tetap 100%.
+        const total = rows.length + hariTidakHadir;
         const presentPercent = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
 
         // Update center text
