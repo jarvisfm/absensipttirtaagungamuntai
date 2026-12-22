@@ -323,3 +323,18 @@
 /* Hero karyawan Pensiun: ucapan selamat purna tugas (menggantikan chip shift) */
 #page-dashboard .dashboard-welcome .welcome-card.pensiun p#welcome-shift { align-items: flex-start; font-size: .84rem; font-weight: 600; line-height: 1.45; }
 #page-dashboard .dashboard-welcome .welcome-card.pensiun p#welcome-shift::before { content: "\f559"; font-weight: 900; }
+
+/* ---------- Scroll reveal: kartu dashboard muncul halus saat masuk layar ----------
+   Kelas .taa-reveal dipasang oleh JS (dashboard.js), jadi tanpa JS/IntersectionObserver kartu tetap tampil normal. */
+#page-dashboard .dashboard-grid > .dashboard-card.taa-reveal {
+    animation: none; /* animasi masuk dmRise (fill: both) menahan opacity, digantikan efek reveal ini */
+    transition: opacity .6s cubic-bezier(.22, .61, .36, 1), transform .6s cubic-bezier(.22, .61, .36, 1);
+}
+#page-dashboard .dashboard-grid > .dashboard-card.taa-reveal:not(.taa-in) {
+    opacity: 0;
+    transform: translateY(32px) scale(.97);
+}
+@media (prefers-reduced-motion: reduce) {
+    #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal { transition: none; }
+    #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal:not(.taa-in) { opacity: 1; transform: none; }
+}
