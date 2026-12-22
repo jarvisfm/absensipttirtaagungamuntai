@@ -1234,11 +1234,11 @@ const absensi = {
         let totalHadir = rows.filter(r => ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'].includes(String(r.status || '').toLowerCase())).length;
         const tidakHadirRows = this._buildTidakHadirRows(rows);
         const hariTidakHadir = tidakHadirRows.filter(r => !r._belumAbsen).length;
-        // Tanggal merah (baris "Tanggal Merah: ..." di tabel) dihitung Hadir & masuk Total hari.
+        // [DIUBAH 22 Desember 2026] Tanggal merah (baris "Tanggal Merah: ..." di tabel) TIDAK lagi dihitung ke badge Hadir;
+        // tetap masuk Total hari. (Tab "Konsolidasi" di Export Excel Jadwal Jaga Operator tetap menghitung tanggal merah - terpisah dari badge ini.)
         const bulanDipilih = document.getElementById('attendance-history-month')?.value || '';
         const hariMerah = this._buildSyntheticLiburRows(rows, bulanDipilih, this._shiftTypesConfigFullCache || null,
             (this._holidayDatesCacheByYear || {})[bulanDipilih.split('-')[0]] || {}).filter(r => r._liburIsHoliday).length;
-        totalHadir += hariMerah;
         const totalHari = rows.length + hariTidakHadir + hariMerah;
 
         // "Hadir Terlambat" - beda dari "Terlambat" di atas (yang cuma
