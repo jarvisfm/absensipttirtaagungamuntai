@@ -144,3 +144,27 @@
 .so-ttd-lbl { font-size: .78rem; font-weight: 600; color: var(--text-muted, #6b7280); }
 .so-ttd-prev { height: 70px; display: flex; align-items: center; justify-content: center; background: #F8FAFC; border-radius: 8px; color: #94A3B8; font-size: .8rem; }
 .so-ttd-prev img { max-height: 62px; max-width: 100%; object-fit: contain; }
+
+/* ── [TAMBAHAN] Tabel Slip Outsourcing: header + kolom No & Nama MENEMPEL (sticky) ──
+   Header tetap di atas saat tabel digulir ke bawah; No & Nama tetap di kiri saat digulir ke samping.
+   Hanya berlaku untuk tabel input Outsourcing (.so-wrap / .so-table), tabel slip lain tidak berubah. */
+.so-wrap { --so-w1: 52px; --so-w2: 190px; overflow: auto; max-height: min(72vh, 780px); }
+.so-table { border-collapse: separate; border-spacing: 0; }
+.so-table thead th { position: sticky; top: 0; z-index: 3; }
+.so-table thead th:nth-child(-n+2) { z-index: 5; }
+.so-table thead th:nth-child(1), .so-table tbody tr[data-uid] td:nth-child(1) {
+    position: sticky; left: 0; box-sizing: border-box; width: var(--so-w1); min-width: var(--so-w1); max-width: var(--so-w1); text-align: center;
+}
+.so-table thead th:nth-child(2), .so-table tbody tr[data-uid] td:nth-child(2) {
+    position: sticky; left: var(--so-w1); box-sizing: border-box; width: var(--so-w2); min-width: var(--so-w2); max-width: var(--so-w2);
+    box-shadow: 3px 0 5px -3px rgba(15, 23, 42, .3);
+}
+.so-table tbody tr[data-uid] td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+/* sel yang menempel harus OPAQUE supaya angka yang lewat di bawahnya tidak tembus */
+.so-table tbody tr[data-uid] td:nth-child(-n+2) { z-index: 2; background-color: var(--bg-secondary, #fff); }
+.so-table tbody tr[data-uid]:nth-child(even) td:nth-child(-n+2) { background-image: linear-gradient(rgba(148, 163, 184, .08), rgba(148, 163, 184, .08)); }
+/* baris TOTAL: label "TOTAL" (menyatukan kolom No+Nama) ikut menempel di kiri */
+.so-table tfoot td:first-child { position: sticky; left: 0; z-index: 2; }
+@media (max-width: 640px) {
+    .so-wrap { --so-w1: 40px; --so-w2: 128px; max-height: 70vh; }
+}
