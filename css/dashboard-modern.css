@@ -334,6 +334,25 @@
     opacity: 0;
     transform: translateY(32px) scale(.97);
 }
+/* Halaman Absensi & Profil: efek reveal hanya di HP */
+@media (max-width: 768px) {
+    #page-absensi .absensi-grid > .taa-reveal,
+    #page-absensi .history-card.taa-reveal,
+    #pf-view-content > .taa-reveal {
+        animation: none; /* menggantikan animasi masuk abRise di absensi-modern.css */
+        transition: opacity .6s cubic-bezier(.22, .61, .36, 1), transform .6s cubic-bezier(.22, .61, .36, 1);
+    }
+    #page-absensi .absensi-grid > .taa-reveal:not(.taa-in),
+    #page-absensi .history-card.taa-reveal:not(.taa-in),
+    #pf-view-content > .taa-reveal:not(.taa-in) {
+        opacity: 0;
+        transform: translateY(28px) scale(.97);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    #page-absensi .absensi-grid > .taa-reveal, #page-absensi .history-card.taa-reveal, #pf-view-content > .taa-reveal { transition: none; }
+    #page-absensi .absensi-grid > .taa-reveal:not(.taa-in), #page-absensi .history-card.taa-reveal:not(.taa-in), #pf-view-content > .taa-reveal:not(.taa-in) { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
     #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal { transition: none; }
     #page-dashboard .dashboard-grid > .dashboard-card.taa-reveal:not(.taa-in) { opacity: 1; transform: none; }
