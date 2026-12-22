@@ -1427,8 +1427,11 @@ const absensi = {
     _getHistoryForSelectedMonth() {
         const select = document.getElementById('attendance-history-month');
         const selectedMonth = select ? select.value : '';
-        if (!selectedMonth) return this._historyData || [];
-        return (this._historyData || []).filter(r => (r.date || '').startsWith(selectedMonth));
+        const _data = (typeof PotonganAbsensi !== 'undefined' && this._shiftTypesConfigFullCache)
+            ? PotonganAbsensi.tandaiTerlewat(this._historyData || [], this._shiftTypesConfigFullCache)
+            : (this._historyData || []);
+        if (!selectedMonth) return _data;
+        return _data.filter(r => (r.date || '').startsWith(selectedMonth));
     },
 
     /**
