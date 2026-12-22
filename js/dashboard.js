@@ -984,11 +984,19 @@ window.quickActions = {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => quickActions.init());
 else quickActions.init();
 
-// [TAMBAHAN 2026-12-22] Scroll reveal kartu Dashboard karyawan (gaya di dashboard-modern.css, kelas .taa-reveal).
+// [TAMBAHAN 2026-12-22] Scroll reveal kartu Dashboard karyawan, serta halaman Absensi & Profil di HP (gaya di dashboard-modern.css, kelas .taa-reveal).
 // Kartu yang sudah terlihat saat halaman dibuka langsung tampil; yang di bawah layar muncul begitu di-scroll sampai.
 (function () {
     if (!('IntersectionObserver' in window)) return;
-    const SELECTOR = '#page-dashboard .dashboard-grid > .dashboard-card';
+    const SELECTOR = [
+        '#page-dashboard .dashboard-grid > .dashboard-card',
+        '#page-absensi .absensi-grid > *',
+        '#page-absensi .history-card',
+        '#pf-view-content > .pf-menu-head',
+        '#pf-view-content > .pf-menu-group'
+    ].join(', ');
+    // Kontainer yang isinya bisa dirender ulang oleh skrip lain.
+    const KONTAINER = ['#page-dashboard .dashboard-grid', '#page-absensi .absensi-grid', '#pf-view-content'];
     const io = new IntersectionObserver((entries) => {
         const masuk = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
         masuk.forEach((e, i) => {
@@ -1012,8 +1020,10 @@ else quickActions.init();
     };
     const mulai = () => {
         pasang();
-        const grid = document.querySelector('#page-dashboard .dashboard-grid');
-        if (grid) new MutationObserver(pasang).observe(grid, { childList: true });
+        KONTAINER.forEach(sel => {
+            const el = document.querySelector(sel);
+            if (el) new MutationObserver(pasang).observe(el, { childList: true });
+        });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai);
     else mulai();
