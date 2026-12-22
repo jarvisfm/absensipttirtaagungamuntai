@@ -1634,7 +1634,7 @@ const slipOut = {
         <div class="sg-card">
             <div class="sg-search"><i class="fas fa-search"></i><input type="text" placeholder="Cari nama / NIK..." oninput="slipOut.cari(this.value)"></div>
             <div id="so-info" class="sg-chips"></div>
-            <div class="sg-table-wrap"><table class="sg-table so-table">
+            <div class="sg-table-wrap so-wrap"><table class="sg-table so-table">
                 <thead><tr>
                     <th>No</th><th>Nama</th>
                     ${this.PEND.map(x => `<th class="r">${this._e(x[1])}</th>`).join('')}<th class="r so-calc">Jml Pendapatan</th>
