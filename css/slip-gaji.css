@@ -145,26 +145,40 @@
 .so-ttd-prev { height: 70px; display: flex; align-items: center; justify-content: center; background: #F8FAFC; border-radius: 8px; color: #94A3B8; font-size: .8rem; }
 .so-ttd-prev img { max-height: 62px; max-width: 100%; object-fit: contain; }
 
-/* ── [TAMBAHAN] Tabel Slip Outsourcing: header + kolom No & Nama MENEMPEL (sticky) ──
+/* ── [DIPERBAIKI 22 Desember 2026] Tabel Slip Outsourcing: header + kolom No & Nama MENEMPEL (sticky) ──
    Header tetap di atas saat tabel digulir ke bawah; No & Nama tetap di kiri saat digulir ke samping.
+   Versi sebelumnya memakai variabel CSS (--so-w1/--so-w2) untuk lebar & posisi tempel; di browser
+   nilainya tidak terpakai sehingga kolom Nama menyempit ("AHMA/D") dan ikut bergeser. Sekarang memakai
+   NILAI TETAP (px) dan pengunci lebar lewat ::before, jadi tidak bergantung pada algoritma lebar tabel.
+   Lebar total kolom (isi + padding, box-sizing content-box): No = 36+16 = 52px, Nama = 200+20 = 220px;
+   left Nama = lebar total No (52px).
    Hanya berlaku untuk tabel input Outsourcing (.so-wrap / .so-table), tabel slip lain tidak berubah. */
-.so-wrap { --so-w1: 52px; --so-w2: 190px; overflow: auto; max-height: min(72vh, 780px); }
+.so-wrap { overflow: auto; max-height: min(72vh, 780px); }
 .so-table { border-collapse: separate; border-spacing: 0; }
 .so-table thead th { position: sticky; top: 0; z-index: 3; }
 .so-table thead th:nth-child(-n+2) { z-index: 5; }
 .so-table thead th:nth-child(1), .so-table tbody tr[data-uid] td:nth-child(1) {
-    position: sticky; left: 0; box-sizing: border-box; width: var(--so-w1); min-width: var(--so-w1); max-width: var(--so-w1); text-align: center;
+    position: sticky; left: 0; box-sizing: content-box; width: 36px; min-width: 36px; max-width: 36px;
+    padding-left: 8px; padding-right: 8px; text-align: center;
 }
 .so-table thead th:nth-child(2), .so-table tbody tr[data-uid] td:nth-child(2) {
-    position: sticky; left: var(--so-w1); box-sizing: border-box; width: var(--so-w2); min-width: var(--so-w2); max-width: var(--so-w2);
+    position: sticky; left: 52px; box-sizing: content-box; width: 200px; min-width: 200px; max-width: 200px;
+    padding-left: 10px; padding-right: 10px; white-space: normal; overflow-wrap: normal; word-break: normal;
     box-shadow: 3px 0 5px -3px rgba(15, 23, 42, .3);
 }
-.so-table tbody tr[data-uid] td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+/* pengunci lebar: blok kosong selebar isi kolom (52-16 = 36px, 220-20 = 200px) */
+.so-table thead th:nth-child(1)::before, .so-table tbody tr[data-uid] td:nth-child(1)::before { content: ""; display: block; width: 36px; height: 0; }
+.so-table thead th:nth-child(2)::before, .so-table tbody tr[data-uid] td:nth-child(2)::before { content: ""; display: block; width: 200px; height: 0; }
 /* sel yang menempel harus OPAQUE supaya angka yang lewat di bawahnya tidak tembus */
 .so-table tbody tr[data-uid] td:nth-child(-n+2) { z-index: 2; background-color: var(--bg-secondary, #fff); }
 .so-table tbody tr[data-uid]:nth-child(even) td:nth-child(-n+2) { background-image: linear-gradient(rgba(148, 163, 184, .08), rgba(148, 163, 184, .08)); }
 /* baris TOTAL: label "TOTAL" (menyatukan kolom No+Nama) ikut menempel di kiri */
 .so-table tfoot td:first-child { position: sticky; left: 0; z-index: 2; }
 @media (max-width: 640px) {
-    .so-wrap { --so-w1: 40px; --so-w2: 128px; max-height: 70vh; }
+    .so-wrap { max-height: 70vh; }
+    /* HP: No = 40px, Nama = 128px (left Nama = lebar No) */
+    .so-table thead th:nth-child(1), .so-table tbody tr[data-uid] td:nth-child(1) { width: 32px; min-width: 32px; max-width: 32px; padding-left: 4px; padding-right: 4px; }
+    .so-table thead th:nth-child(2), .so-table tbody tr[data-uid] td:nth-child(2) { left: 40px; width: 116px; min-width: 116px; max-width: 116px; padding-left: 6px; padding-right: 6px; }
+    .so-table thead th:nth-child(1)::before, .so-table tbody tr[data-uid] td:nth-child(1)::before { width: 32px; }
+    .so-table thead th:nth-child(2)::before, .so-table tbody tr[data-uid] td:nth-child(2)::before { width: 116px; }
 }
