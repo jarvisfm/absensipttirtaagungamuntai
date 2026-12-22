@@ -1393,7 +1393,7 @@ const adminReports = {
             const tidakHadirRows = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
             totalTidakHadir += tidakHadirRows.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRows.filter(r => !r._belumAbsen).length;
-            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
+            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHari += merah; } // [DIUBAH 22 Des 2026] tanggal merah tidak dihitung ke badge Hadir (tetap masuk Total)
             rows = [...rows, ...tidakHadirRows, ...this._buildTanggalMerahRowsForEmployee(emp, rows, month, dateFrom, dateTo)];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
@@ -1817,7 +1817,7 @@ const adminReports = {
             const tidakHadirRowsM = this._buildTidakHadirRowsForEmployee(emp, rows, month, dateFrom, dateTo);
             totalTidakHadir += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
-            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
+            { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHari += merah; } // [DIUBAH 22 Des 2026] tanggal merah tidak dihitung ke badge Hadir (tetap masuk Total)
             rows = [...rows, ...tidakHadirRowsM, ...this._buildTanggalMerahRowsForEmployee(emp, rows, month, dateFrom, dateTo)];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
