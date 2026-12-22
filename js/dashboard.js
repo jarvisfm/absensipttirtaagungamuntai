@@ -239,6 +239,45 @@ const dashboard = {
         sel.addEventListener('change', () => this.updateStats());
     },
 
+    // [PERBAIKAN 2026-12-22] Statistik Kehadiran memakai aturan hitung yang SAMA dengan badge Riwayat Absensi
+    // (absensi.renderHistoryStats): Hadir per hari (termasuk Izin/Cuti, Kendala Teknis/SPK, tanggal merah),
+    // Terlambat per sesi, Tidak Hadir per sesi + hari terjadwal tanpa absen, Total = baris + hari tidak hadir + tanggal merah.
+    // Data pendukung (config shift, tanggal merah, jadwal wajib) dimuat di latar belakang lalu kartu digambar ulang.
+    _statKonteks: {},
+
+    _muatKonteksStatistik(ym) {
+        const k = this._statKonteks;
+        const user = auth.getCurrentUser();
+        if (!user) return;
+        const tahun = ym.split('-')[0];
+        const id = String(user.employeeId || user.id);
+        const ulang = () => { try { this.updateStats(); } catch (e) { } };
+
+        if (!k.cfg && !k._cfgMuat && typeof getShiftTypesConfigFull === 'function') {
+            k._cfgMuat = true;
+            getShiftTypesConfigFull().then(c => { k.cfg = c; ulang(); }).catch(() => { k._cfgMuat = false; });
+        }
+        k.libur = k.libur || {};
+        if (!k.libur[tahun] && !k['_liburMuat' + tahun]) {
+            k['_liburMuat' + tahun] = true;
+            api.getHolidayDates(tahun).then(res => {
+                k.libur[tahun] = (res && res.success && res.data) ? res.data : {};
+                ulang();
+            }).catch(() => { k['_liburMuat' + tahun] = false; });
+        }
+        k.jadwal = k.jadwal || {};
+        if (k.jadwal[ym] === undefined) {
+            k.jadwal[ym] = null; // sedang dimuat
+            const [y, m] = ym.split('-').map(Number);
+            const akhir = `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+            api.getJadwalWajibRekap(`${ym}-01`, akhir).then(res => {
+                if (!res || res.success === false || !res.data || !res.data.byUser) { delete k.jadwal[ym]; return; }
+                k.jadwal[ym] = { wajib: res.data.byUser[id] || [], today: res.data.today || '' };
+                ulang();
+            }).catch(() => { delete k.jadwal[ym]; });
+        }
+    },
+
     updateStats() {
         // Hanya satu BULAN (WITA): bulan berjalan, atau bulan lalu kalau dropdown
         // "Bulan Lalu" dipilih. Sebelumnya semua data 6 bulan terakhir ikut dihitung.
@@ -248,16 +287,54 @@ const dashboard = {
         let y = nowW.year, m = nowW.month - offset;
         if (m < 1) { m = 12; y -= 1; }
         const ym = `${y}-${String(m).padStart(2, '0')}`;
-        const attendance = (this.attendanceData || []).filter(a => String(a.date || '').startsWith(ym));
 
-        // Calculate stats
-        const total = Math.max(1, attendance.length); // pembagi = jumlah catatan bulan ini
-        const present = attendance.filter(a => ['hadir', 'ontime'].includes(String(a.status || '').toLowerCase())).length;
-        const late = attendance.filter(a => ['terlambat', 'late'].includes(String(a.status || '').toLowerCase())).length;
-        const absent = attendance.filter(a => ['tidak hadir', 'absent', 'alpha'].includes(String(a.status || '').toLowerCase())).length;
+        this._muatKonteksStatistik(ym);
+        const k = this._statKonteks;
+        const low = v => String(v || '').toLowerCase();
 
-        // Update donut chart values
-        const presentPercent = total > 0 ? Math.round((present / total) * 100) : 0;
+        // Sama seperti Riwayat Absensi: tandai Pulang TRD yang tidak terisi, lalu ambil bulan ini saja.
+        const semua = (typeof PotonganAbsensi !== 'undefined' && PotonganAbsensi.tandaiPulangTRD)
+            ? PotonganAbsensi.tandaiPulangTRD(this.attendanceData || []) : (this.attendanceData || []);
+        const rows = semua.filter(a => String(a.date || '').startsWith(ym));
+
+        // Hari terjadwal tanpa absen (belum dihitung bila belum ada data jadwal) & tanggal merah.
+        let hariTidakHadir = 0, hariMerah = 0;
+        const abs = window.absensi;
+        const jd = k.jadwal && k.jadwal[ym];
+        if (jd) {
+            let pending = [];
+            try { pending = abs._buildSyntheticPendingIzinRows.call({ _izinDataForHistory: this.myIzin || [] }, rows, ym); } catch (e) { }
+            const ada = new Set([...rows, ...pending].map(r => r.date));
+            hariTidakHadir = jd.wajib.filter(d => d.startsWith(ym) && !ada.has(d) && d !== jd.today).length;
+        }
+        if (abs && k.cfg) {
+            try {
+                hariMerah = abs._buildSyntheticLiburRows(rows, ym, k.cfg, (k.libur || {})[String(y)] || {})
+                    .filter(r => r._liburIsHoliday).length;
+            } catch (e) { }
+        }
+
+        const HADIR = ['hadir', 'ontime', 'terlambat', 'late', 'izin', 'cuti'];
+        let present = rows.filter(a => HADIR.includes(low(a.status))).length + hariMerah;
+        let absent = 0;
+        rows.forEach(r => {
+            let khusus = false;
+            ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(f => {
+                if (r[f] === 'Tidak Hadir') absent++;
+                else if (r[f] === 'Hadir (Kendala Teknis)' || r[f] === 'SPK') khusus = true;
+            });
+            if (khusus && !HADIR.includes(low(r.status))) present++;
+        });
+        absent += hariTidakHadir;
+
+        let late = rows.filter(a => ['terlambat', 'late'].includes(low(a.status))).length;
+        if (k.cfg && typeof hitungTerlambatSesi === 'function') {
+            const t = hitungTerlambatSesi(k.cfg, rows, false);
+            if (t !== null) late = t;
+        }
+
+        const total = rows.length + hariTidakHadir + hariMerah;
+        const presentPercent = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
 
         // Update center text
         const donutValue = document.querySelector('.donut-value');
@@ -265,10 +342,12 @@ const dashboard = {
             donutValue.textContent = `${presentPercent}%`;
         }
 
-        // Busur donut mengikuti data (sebelumnya panjang busur tetap dari CSS)
+        // Busur donut mengikuti data. Terlambat sudah termasuk Hadir, jadi busur Hadir dikurangi
+        // porsi terlambat (maks. sebanyak hari hadir) agar total busur tidak melebihi 100%.
         const CIRC = 2 * Math.PI * 40;
-        const arcLen = n => total > 0 ? Math.min(CIRC, (n / total) * CIRC) : 0;
-        const arcs = [['present', present], ['late', late], ['absent', absent]];
+        const lateDays = Math.min(late, present);
+        const arcLen = n => total > 0 ? Math.max(0, Math.min(CIRC, (n / total) * CIRC)) : 0;
+        const arcs = [['present', present - lateDays], ['late', lateDays], ['absent', Math.min(absent, Math.max(0, total - present))]];
         let arcStart = 0;
         arcs.forEach(([cls, n]) => {
             const el = document.querySelector('.donut-fill.' + cls);
@@ -280,7 +359,7 @@ const dashboard = {
             arcStart += len;
         });
 
-        // Update legend
+        // Update legend (angka sama dengan badge Riwayat Absensi)
         const legendValues = document.querySelectorAll('.legend-value');
         if (legendValues.length >= 3) {
             legendValues[0].textContent = `${present} hari`;
