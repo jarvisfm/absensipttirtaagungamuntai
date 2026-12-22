@@ -434,7 +434,7 @@ window.isAttendanceRowCountable = isAttendanceRowCountable;
  * Tarif mengikuti kategori karyawan (status pekerjaan + jabatan/role). Hanya ESTIMASI untuk tampilan.
  */
 const PotonganAbsensi = {
-    POTONGAN_HITUNG_TERLAMBAT: false, // Terlambat tidak ikut potongan per kali
+    POTONGAN_HITUNG_TERLAMBAT: true, // Terlambat (label "Terlambat") ikut potongan per kali; ubah ke false untuk mematikan
     TARIF: {
         manajer:     { label: 'Manajer',             hari: 257000, kali: 64250 },
         kepalaspi:   { label: 'Kepala SPI',          hari: 257000, kali: 64250 },
@@ -623,8 +623,7 @@ const PotonganAbsensi = {
         const kat = this.kategori(emp);
         if (!kat) return '';
         const t = this.TARIF[kat];
-        // Potongan per kali = Izin Keluar Kantor + Terlewat + Tidak Hadir (tiap sesi = 1 kali; hit.tidakHadir sudah memuat Terlewat).
-        // Terlambat TIDAK dipotong (ubah POTONGAN_HITUNG_TERLAMBAT ke true bila kebijakan berubah).
+        // Potongan per kali = Terlambat + Izin Keluar Kantor + Terlewat + Tidak Hadir (tiap sesi = 1 kali; hit.tidakHadir sudah memuat Terlewat).
         const kali = (this.POTONGAN_HITUNG_TERLAMBAT ? (hit.terlambat || 0) : 0) + (hit.tidakHadir || 0) + (hit.keluarKantor || 0);
         const total = kali * t.kali + (hit.izinLebih || 0) * t.hari;
         const rinci = `${t.label}: Rp ${t.kali.toLocaleString('id-ID')}/kali x ${kali} (Tidak Hadir + Terlewat ${hit.tidakHadir || 0}, Izin Keluar Kantor ${hit.keluarKantor || 0}${this.POTONGAN_HITUNG_TERLAMBAT ? ', Terlambat ' + (hit.terlambat || 0) : ''}) + Rp ${t.hari.toLocaleString('id-ID')}/hari x ${hit.izinLebih || 0} hari Izin Harian melebihi kuota`;
