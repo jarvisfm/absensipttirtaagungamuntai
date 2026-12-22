@@ -19,6 +19,7 @@ const dashboard = {
     attendanceData: [],
 
     async init() {
+        this._statLoadMulai(); // efek loading kartu Statistik Kehadiran sampai datanya siap
         await this.loadData();
 
         await this.updateWelcomeCard();
@@ -239,6 +240,51 @@ const dashboard = {
         sel.addEventListener('change', () => this.updateStats());
     },
 
+    // [TAMBAHAN 2026-12-22] Efek loading kartu Statistik Kehadiran: progress bar yang melambat mendekati 90%,
+    // lalu meluncur ke 100% dan memudar begitu semua data siap (atau paling lama 15 detik).
+    _statLoad: { aktif: false, val: 0, timer: null, guard: null },
+
+    _statLoadMulai() {
+        const L = this._statLoad;
+        const card = document.querySelector('.stats-card');
+        if (!card || L.aktif) return;
+        L.aktif = true; L.val = 0;
+        let bar = card.querySelector('.stats-progress');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.className = 'stats-progress';
+            bar.innerHTML = '<i></i>';
+            card.appendChild(bar);
+        }
+        const fill = bar.firstElementChild;
+        bar.classList.remove('selesai');
+        fill.style.transition = 'none';
+        fill.style.width = '0%';
+        void fill.offsetWidth;
+        fill.style.transition = '';
+        card.classList.add('stats-loading');
+        L.timer = setInterval(() => {
+            L.val += (90 - L.val) * 0.07 + 0.2;
+            fill.style.width = Math.min(90, L.val).toFixed(1) + '%';
+        }, 150);
+        L.guard = setTimeout(() => this._statLoadSelesai(), 15000);
+    },
+
+    _statLoadSelesai() {
+        const L = this._statLoad;
+        if (!L.aktif) return;
+        L.aktif = false;
+        clearInterval(L.timer); clearTimeout(L.guard);
+        const card = document.querySelector('.stats-card');
+        const bar = card && card.querySelector('.stats-progress');
+        if (bar) bar.firstElementChild.style.width = '100%';
+        setTimeout(() => {
+            if (L.aktif) return; // keburu mulai lagi (ganti bulan)
+            if (card) card.classList.remove('stats-loading');
+            if (bar) bar.classList.add('selesai');
+        }, 450);
+    },
+
     // [PERBAIKAN 2026-12-22] Statistik Kehadiran memakai aturan hitung yang SAMA dengan badge Riwayat Absensi
     // (absensi.renderHistoryStats): Hadir per hari (termasuk Izin/Cuti, Kendala Teknis/SPK, tanggal merah),
     // Terlambat per sesi, Tidak Hadir per sesi + hari terjadwal tanpa absen, Total = baris + hari tidak hadir + tanggal merah.
@@ -366,6 +412,10 @@ const dashboard = {
             legendValues[1].textContent = `${late} hari`;
             legendValues[2].textContent = `${absent} hari`;
         }
+
+        // Efek loading berhenti begitu config shift, tanggal merah, dan jadwal bulan ini sudah termuat.
+        if (k.cfg && (k.libur || {})[String(y)] && k.jadwal && k.jadwal[ym]) this._statLoadSelesai();
+        else this._statLoadMulai();
     },
 
     updateSessionInfo() {
