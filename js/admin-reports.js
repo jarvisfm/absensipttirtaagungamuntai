@@ -1087,6 +1087,13 @@ const adminReports = {
             const matchesStatus = !status || row.status === status;
             const matchesBagian = !bagian || row.bagian === bagian;
             return matchesName && matchesMonth && matchesType && matchesStatus && matchesBagian;
+        }).sort((a, b) => {
+            // Terbaru di atas: tanggal mulai terbaru dulu, lalu ID terbesar (pengajuan terakhir) dulu.
+            const d = String(b.startDate || '').localeCompare(String(a.startDate || ''));
+            if (d) return d;
+            const ia = Number(a.id), ib = Number(b.id);
+            if (Number.isFinite(ia) && Number.isFinite(ib) && ia !== ib) return ib - ia;
+            return String(b.id).localeCompare(String(a.id));
         });
     },
 
