@@ -426,7 +426,7 @@ const lembur = {
         const oto = f.jenis === 'otomatis';
         return `<div class="lbr-card lbr-form">
             <div class="lbr-note">💡 <b>Validasi sistem:</b> hari kerja biasa maksimal 4 jam/hari dan semua hari maksimal 18 jam/minggu (PP 35/2021) - lebih dari itu butuh persetujuan Manajer. SPL diinput minimal 2 jam sebelum mulai. Karyawan yang sedang Cuti/Sakit/Izin otomatis tidak muncul.</div>
-            <div class="lbr-f"><label>Jenis SPL</label><select id="lbr-f-jenis" onchange="lembur.setJenis(this.value)">${opt([['terencana', 'SPL Terencana (tanpa absen, pelaksana kirim foto kegiatan)'], ['otomatis', 'SPL Otomatis (tanpa absen, jam & upah ditetapkan pembuat SPL)']], f.jenis)}</select></div>
+            <div class="lbr-f"><label>Jenis SPL</label><select id="lbr-f-jenis" onchange="lembur.setJenis(this.value)">${opt([['terencana', 'SPL Terencana'], ['otomatis', 'SPL Otomatis']], f.jenis)}</select></div>
             <div class="lbr-box" id="lbr-jenis-info" style="display:${f.jenis === 'otomatis' ? 'block' : 'none'};margin-bottom:10px;"><i class="fas fa-bolt"></i> <b>SPL Otomatis:</b> untuk <b>TRD dan Operator yang terjadwal jaga</b> (bukan hari libur / tanggal merah - itu pakai SPL Terencana). Pelaksana dan jam lembur diambil otomatis dari jadwal jaga: jam jaga di atas 8 jam kerja dihitung lembur. Karyawan hanya perlu Terima / Tolak lalu mengirim foto kegiatan (saat atau setelah lembur), tanpa Selfie / Clock-In / Clock-Out. Upahnya otomatis dihitung (boleh diisi manual per karyawan).</div>
             <div class="lbr-grid2">
                 <div class="lbr-f"><label>Tanggal lembur</label><input type="date" id="lbr-f-tanggal" value="${this._e(f.tanggal)}" onchange="lembur.onTanggal(this.value)"></div>
