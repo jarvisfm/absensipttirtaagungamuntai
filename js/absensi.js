@@ -1302,7 +1302,9 @@ const absensi = {
         // sebagai Hadir juga, ditambahkan ke totalHadir yang sudah dihitung
         // di atas.
         let totalTidakHadir = 0;
+        let totalTerlewat = 0; // [22 Des 2026] sesi tidak diabsen pada hari yang sudah ada absennya (bukan "Tidak Hadir")
         rows.forEach(r => {
+            const adaAbsenHari = ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].some(f => r[f] && r[f] !== 'Tidak Hadir');
             // BUGFIX (6 Oktober 2026): badge "Hadir" dihitung per HARI.
             // SEBELUMNYA tiap sesi "Hadir (Kendala Teknis)"/"SPK" ditambahkan
             // +1 sendiri-sendiri ke totalHadir, padahal harinya sudah ikut
@@ -1315,7 +1317,7 @@ const absensi = {
             let adaSesiHadirKhusus = false;
             ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(field => {
                 const val = r[field];
-                if (val === 'Tidak Hadir') totalTidakHadir++;
+                if (val === 'Tidak Hadir') { if (adaAbsenHari) totalTerlewat++; else totalTidakHadir++; }
                 else if (val === 'Hadir (Kendala Teknis)' || val === 'SPK') adaSesiHadirKhusus = true;
             });
             if (adaSesiHadirKhusus && !sudahTerhitungHadir) totalHadir++;
@@ -1328,9 +1330,10 @@ const absensi = {
             <span style="background:#fef3c7;color:#92400e;padding:3px 10px;border-radius:20px;font-weight:500;">Terlambat: ${totalTerlambat}</span>
             <span style="background:#FFE4D6;color:#C2410C;padding:3px 10px;border-radius:20px;font-weight:500;">Hadir Terlambat: ${totalHadirTerlambat}</span>
             <span style="background:#FEE2E2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-weight:500;">Tidak Hadir: ${totalTidakHadir}</span>
+            ${totalTerlewat ? `<span style="background:#F1F5F9;color:#475569;padding:3px 10px;border-radius:20px;font-weight:500;" title="Sesi yang terlewat (tidak diabsen) pada hari yang sudah ada absennya">Terlewat: ${totalTerlewat}</span>` : ''}
             <span style="background:#e0e7ff;color:#3730a3;padding:3px 10px;border-radius:20px;font-weight:500;">Total: ${totalHari} hari</span>
             ${this._kuotaSayaBadgesHtml()}
-            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir, [...rows, ...tidakHadirRows])}
+            ${this._potonganBadgeHtml(totalTerlambat, totalTidakHadir + totalTerlewat, [...rows, ...tidakHadirRows])}
             ${Object.values(hadirTerlambatPerBulan).some(n => n * 0.5 > 5) ? '<div style="flex-basis:100%;"><span title="Batas Hadir Terlambat: 5 kali per bulan (1 sesi = 0,5)" style="display:inline-flex;align-items:center;gap:4px;background:#FEE2E2;color:#B91C1C;padding:2px 8px;border-radius:20px;font-weight:600;font-size:0.68rem;"><i class="fas fa-exclamation-circle"></i>Hadir Terlambat sudah melebihi batas per bulan</span></div>' : ''}
         `;
     },
@@ -1726,9 +1729,14 @@ const absensi = {
         // ketemu - fallback tidak nampilkan apa-apa (biar jamnya apa adanya).
         // [TAMBAHAN] Sesi yang disanggah & belum diputuskan Admin tampil
         // "Menunggu Approval" (kuning), bukan teks hijau biasa.
+        // [22 Des 2026] "Tidak Hadir" hanya untuk hari tanpa absen sama sekali; sesi yang tidak diabsen pada hari
+        // yang sudah ada absennya (mis. Masuk ada, Pulang tidak) tampil "Terlewat".
+        const adaAbsenHari = ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].some(f => record[f] && record[f] !== 'Tidak Hadir');
         const sesiText = (v) => v === 'Menunggu Approval'
             ? '<span style="color:#D97706;font-weight:600;"><i class="fas fa-hourglass-half"></i> Menunggu Approval</span>'
-            : (v || '–');
+            : (v === 'Tidak Hadir' && adaAbsenHari
+                ? '<span style="color:#B45309;font-weight:600;"><i class="fas fa-hourglass-end"></i> Terlewat</span>'
+                : (v || '–'));
 
         // [TAMBAHAN 2026-11-10] Sesi yang diabsen ulang setelah sanggahan ditolak: SELALU "Terlambat"; kalau
         // absen ulangnya di hari yang BEDA dari tanggal absen, tambah catatan "Absen ulang tgl ...".
