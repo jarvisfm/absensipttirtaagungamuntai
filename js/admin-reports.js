@@ -1193,11 +1193,11 @@ const adminReports = {
 
     // Jumlah tanggal merah pada rentang filter yang belum punya baris absensi - sama dengan baris "Tanggal Merah"
     // di Riwayat Absensi karyawan (tidak berlaku untuk Jenis Jadwal berjadwal jaga/rosterCheck).
-    _hitungTanggalMerah(emp, existingRows, month, dateFrom, dateTo) {
+    _buildTanggalMerahRowsForEmployee(emp, existingRows, month, dateFrom, dateTo) {
         const range = this._attendanceFetchRange();
-        if (!range.from || !range.to || !this._tanggalMerah) return 0;
+        if (!range.from || !range.to || !this._tanggalMerah) return [];
         const cfg = this.shiftTypesConfigFull && this.shiftTypesConfigFull[emp.shift];
-        if (!cfg || cfg.rosterCheck) return 0;
+        if (!cfg || cfg.rosterCheck) return [];
         const ada = new Set((existingRows || []).map(r => r.date));
         return Object.keys(this._tanggalMerah).filter(d => {
             if (d < range.from || d > range.to || ada.has(d)) return false;
@@ -1205,7 +1205,10 @@ const adminReports = {
             if (dateFrom && d < dateFrom) return false;
             if (dateTo && d > dateTo) return false;
             return true;
-        }).length;
+        }).map(d => ({ date: d, shift: emp.shift || '', _syntheticLibur: true, _liburIsHoliday: true, _liburLabel: 'Tanggal Merah: ' + this._tanggalMerah[d] }));
+    },
+    _hitungTanggalMerah(emp, existingRows, month, dateFrom, dateTo) {
+        return this._buildTanggalMerahRowsForEmployee(emp, existingRows, month, dateFrom, dateTo).length;
     },
 
     // Baris SEMU "Tidak Hadir" untuk tanggal wajib absen (menurut jadwal) yang tidak punya baris apa pun
@@ -1391,7 +1394,7 @@ const adminReports = {
             totalTidakHadir += tidakHadirRows.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRows.filter(r => !r._belumAbsen).length;
             { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
-            rows = [...rows, ...tidakHadirRows];
+            rows = [...rows, ...tidakHadirRows, ...this._buildTanggalMerahRowsForEmployee(emp, rows, month, dateFrom, dateTo)];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
             html += `
@@ -1440,6 +1443,21 @@ const adminReports = {
                     // Baris SEMU Izin/Sakit yang MASIH PENDING (lihat
                     // _buildPendingIzinRowsForEmployee di atas) - merah,
                     // sama pola dengan Riwayat Absensi karyawan sendiri.
+                    if (row._syntheticLibur) {
+                        html += `
+                            <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
+                                <td style="padding:10px 12px;font-size:0.85rem;">${dateStr}</td>
+                                <td style="padding:10px 12px;font-size:0.82rem;">${emp.shift || '-'}</td>
+                                <td colspan="4" style="padding:10px 12px;text-align:center;">
+                                    <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;"><i class="fas fa-flag"></i> ${row._liburLabel}</span>
+                                </td>
+                                <td style="padding:10px 12px;">–</td>
+                                <td style="padding:10px 12px;">–</td>
+                            </tr>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticTidakHadir && !row._belumAbsen) {
                         html += `
                             <tr style="border-bottom:1px solid var(--border-color,#e5e7eb);">
@@ -1800,7 +1818,7 @@ const adminReports = {
             totalTidakHadir += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
             totalHari += tidakHadirRowsM.filter(r => !r._belumAbsen).length;
             { const merah = this._hitungTanggalMerah(emp, rows, month, dateFrom, dateTo); totalHadir += merah; totalHari += merah; }
-            rows = [...rows, ...tidakHadirRowsM];
+            rows = [...rows, ...tidakHadirRowsM, ...this._buildTanggalMerahRowsForEmployee(emp, rows, month, dateFrom, dateTo)];
             rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
             html += `
@@ -1833,6 +1851,16 @@ const adminReports = {
 
                     // Baris SEMU Izin/Sakit yang MASIH PENDING - sama pola
                     // dengan tabel desktop di atas.
+                    if (row._syntheticLibur) {
+                        html += `
+                            <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
+                                <div style="font-weight:600;font-size:0.85rem;margin-bottom:6px;">${dateStr}</div>
+                                <span style="background:#FEE2E2;color:#B91C1C;padding:4px 12px;border-radius:20px;font-weight:600;font-size:0.78rem;"><i class="fas fa-flag"></i> ${row._liburLabel}</span>
+                            </div>
+                        `;
+                        return;
+                    }
+
                     if (row._syntheticTidakHadir && !row._belumAbsen) {
                         html += `
                             <div style="padding:10px 0;border-top:1px solid var(--border-color,#e5e7eb);text-align:center;">
