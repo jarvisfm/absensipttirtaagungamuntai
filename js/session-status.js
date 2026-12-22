@@ -547,13 +547,13 @@ const PotonganAbsensi = {
             const group = _groupForShiftRaw(cfg, r.shift, tgl);
             const sessions = (group && group.sessions) || [];
             const shiftStr = String(r.shift || '').trim();
-            const semuaSesi = /^(trd|reguler)\b/i.test(shiftStr); // TRD & Reguler: keempat sesi bisa Terlewat
+            const semuaSesi = /^(trd|reguler|jaga\s*malam)\b/i.test(shiftStr); // TRD, Reguler & Jaga Malam: keempat sesi bisa Terlewat
             if (!semuaSesi && !sessions.length) return r;
             const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(shiftStr);
             const trd = semuaSesi;
             const sesiMasuk = sessions.find(s => s.field === 'clockIn'), sesiPulang = sessions.find(s => s.field === 'clockOut');
             const mMasuk = sesiMasuk ? _toMinutesSafe(sesiMasuk.time) : null, mPulang = sesiPulang ? _toMinutesSafe(sesiPulang.time) : null;
-            const lewatTengahMalam = mMasuk != null && mPulang != null && mPulang < mMasuk;
+            const lewatTengahMalam = /^jaga\s*malam\b/i.test(shiftStr) || (mMasuk != null && mPulang != null && mPulang < mMasuk);
             const batas = tambah(tgl, lewatTengahMalam ? 2 : 1);
             if (today < batas) return r;
             let salin = null;
