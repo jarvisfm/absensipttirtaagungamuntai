@@ -530,7 +530,7 @@ const PotonganAbsensi = {
     // [TAMBAHAN 22 Des 2026] Sesi yang KOSONG ("-") pada hari yang SUDAH LEWAT dan sudah ada absennya
     // (mis. Masuk ada, Pulang/Istirahat/Kembali kosong) ditandai 'Tidak Hadir' (hanya di tampilan/hitungan, baris disalin)
     // -> oleh tampilan diubah menjadi "Terlewat" karena harinya sudah ada absen. Hari tanpa absen sama sekali tidak disentuh.
-    // Hanya sesi yang ada di jadwal shift itu (cfg); TRD & Operator 24 Jam hanya Masuk & Pulang.
+    // Hanya sesi yang ada di menu Jadwal Shift untuk hari itu (cfg); Operator 24 Jam hanya Masuk & Pulang.
     // Hari ini tidak disentuh; shift yang melewati tengah malam baru dinilai setelah 2 hari (Pulang-nya di pagi berikutnya).
     tandaiTerlewat(rows, cfg, todayYMD) {
         if (!Array.isArray(rows) || !rows.length || !cfg) return rows;
@@ -547,10 +547,8 @@ const PotonganAbsensi = {
             const group = _groupForShiftRaw(cfg, r.shift, tgl);
             const sessions = (group && group.sessions) || [];
             const shiftStr = String(r.shift || '').trim();
-            const semuaSesi = /^(trd|reguler|jaga\s*malam)\b/i.test(shiftStr); // TRD, Reguler & Jaga Malam: keempat sesi bisa Terlewat
-            if (!semuaSesi && !sessions.length) return r;
-            const duaSesi = /^(trd\b|operator\s*-?\s*24\s*jam)/i.test(shiftStr);
-            const trd = semuaSesi;
+            if (!sessions.length) return r; // sesi yang dinilai = sesi di menu Jadwal Shift untuk hari itu (mis. Jumat: Masuk & Pulang saja)
+            const duaSesi = /^operator\s*-?\s*24\s*jam/i.test(shiftStr);
             const sesiMasuk = sessions.find(s => s.field === 'clockIn'), sesiPulang = sessions.find(s => s.field === 'clockOut');
             const mMasuk = sesiMasuk ? _toMinutesSafe(sesiMasuk.time) : null, mPulang = sesiPulang ? _toMinutesSafe(sesiPulang.time) : null;
             const lewatTengahMalam = /^jaga\s*malam\b/i.test(shiftStr) || (mMasuk != null && mPulang != null && mPulang < mMasuk);
@@ -559,9 +557,8 @@ const PotonganAbsensi = {
             let salin = null;
             ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(f => {
                 if (String(r[f] || '').trim()) return;
-                // TRD & Reguler: Istirahat/Kembali juga ditandai (walau potongan TRD tetap hanya Masuk & Pulang - lihat sesuaikanTRD).
-                if (!trd && duaSesi && (f === 'breakStart' || f === 'breakEnd')) return;
-                if (!trd && !sessions.some(s => s.field === f)) return;
+                if (duaSesi && (f === 'breakStart' || f === 'breakEnd')) return;
+                if (!sessions.some(s => s.field === f)) return;
                 if (!salin) salin = Object.assign({}, r);
                 salin[f] = 'Tidak Hadir';
             });
