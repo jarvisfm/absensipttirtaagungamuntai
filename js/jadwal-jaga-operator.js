@@ -378,7 +378,7 @@ const jadwalJagaOperator = {
     // seperti SATPAM/TRD).
     _isOperatorShift(shift) {
         const s = String(shift || '').trim().toLowerCase();
-        return s.startsWith('operator') || s === 'satpam' || s === 'trd';
+        return s.startsWith('operator') || s === 'satpam' || s === 'trd' || s.includes('jaga malam');
     },
 
     // Karyawan Operator yang ditugaskan di unit ini saja (berdasarkan Unit
@@ -694,7 +694,8 @@ const jadwalJagaOperator = {
             if (!raw) return base;
             const shiftTypesConfig = JSON.parse(raw);
 
-            const unitEmployees = this._employeesForUnit(unitKey);
+            const unitEmployees = this._employeesForUnit(unitKey)
+                .filter(e => !String(e.shift || '').toLowerCase().includes('jaga malam'));
             if (unitEmployees.length === 0) return base;
 
             // Kalau karyawan unit ini kebetulan beda-beda Jenis Jadwal,
