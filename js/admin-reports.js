@@ -1176,6 +1176,7 @@ const adminReports = {
             if (r && r.success !== false && r.data && r.data.byUser) {
                 this._jadwalWajib = r.data.byUser;
                 this._jadwalSesi = r.data.sesi || {};
+                this._masukLibur = r.data.masukLibur || {};
                 this._jadwalHariIni = r.data.today || '';
                 this._jadwalWajibKey = key;
                 // Hanya gambar ulang bila filter belum berganti selama menunggu.
@@ -1206,8 +1207,10 @@ const adminReports = {
         const cfg = this.shiftTypesConfigFull && this.shiftTypesConfigFull[emp.shift];
         if (!cfg || cfg.rosterCheck) return [];
         const ada = new Set((existingRows || []).map(r => r.date));
+        // [PERBAIKAN 2026-12-24] Non-Reguler yang terjadwal jaga di tanggal merah: hari kerja biasa.
+        const masuk = new Set((this._jadwalWajibKey === range.from + '|' + range.to && this._masukLibur && this._masukLibur[String(emp.id)]) || []);
         return Object.keys(this._tanggalMerah).filter(d => {
-            if (d < range.from || d > range.to || ada.has(d)) return false;
+            if (d < range.from || d > range.to || ada.has(d) || masuk.has(d)) return false;
             if (month && !d.startsWith(month)) return false;
             if (dateFrom && d < dateFrom) return false;
             if (dateTo && d > dateTo) return false;
