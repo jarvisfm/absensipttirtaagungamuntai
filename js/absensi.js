@@ -1390,6 +1390,18 @@ const absensi = {
         // Bulan yang riwayatnya belum termuat penuh dilewati, supaya tidak salah dianggap Tidak Hadir.
         const awal = (this._historyData || []).map(r => String(r.date || '')).filter(Boolean).sort()[0] || '';
         if (this._historyHasMore && month <= awal.substring(0, 7)) return [];
+        const data = this._muatJadwalSaya(month);
+        if (!data) return [];
+        const ada = new Set([...(historyData || []), ...this._buildSyntheticPendingIzinRows(historyData || [], month)].map(r => r.date));
+        return data.wajib.filter(d => d.startsWith(month) && !ada.has(d))
+            .map(d => ({ date: d, shift: user.shift || '', _syntheticTidakHadir: true, _belumAbsen: d === data.today }));
+    },
+
+    // Jadwal wajib & tanggal merah yang tetap hari kerja milik user ini untuk 1 bulan (dicache).
+    // Kalau belum ada: dimuat di latar belakang (hasil null), lalu tabel & badge digambar ulang.
+    _muatJadwalSaya(month) {
+        const user = auth.getCurrentUser();
+        if (!user || !month) return null;
         const id = String(user.employeeId || user.id);
         const key = id + '|' + month;
         if (!this._jadwalSaya) this._jadwalSaya = {};
@@ -1400,16 +1412,13 @@ const absensi = {
             const akhir = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
             api.getJadwalWajibRekap(`${month}-01`, akhir).then(res => {
                 if (!res || res.success === false || !res.data || !res.data.byUser) { delete this._jadwalSaya[key]; return; }
-                this._jadwalSaya[key] = { wajib: res.data.byUser[id] || [], today: res.data.today || '' };
+                this._jadwalSaya[key] = { wajib: res.data.byUser[id] || [], today: res.data.today || '', masukLibur: (res.data.masukLibur || {})[id] || [] };
                 this.renderHistory(this._getHistoryForSelectedMonth());
                 this.renderHistoryStats(this._getHistoryForSelectedMonth());
             }).catch(() => { delete this._jadwalSaya[key]; });
-            return [];
+            return null;
         }
-        if (!data) return [];
-        const ada = new Set([...(historyData || []), ...this._buildSyntheticPendingIzinRows(historyData || [], month)].map(r => r.date));
-        return data.wajib.filter(d => d.startsWith(month) && !ada.has(d))
-            .map(d => ({ date: d, shift: user.shift || '', _syntheticTidakHadir: true, _belumAbsen: d === data.today }));
+        return data;
     },
 
     // Badge Sisa Cuti & Sisa Izin, tampilannya sama dengan admin.
@@ -1465,6 +1474,8 @@ const absensi = {
         if (!year || !month) return [];
 
         const existingDates = new Set(existingRows.map(r => r.date));
+        // [PERBAIKAN 2026-12-24] Non-Reguler yang terjadwal jaga di tanggal merah: hari kerja biasa.
+        const masukLibur = new Set((this._muatJadwalSaya(selectedMonth) || {}).masukLibur || []);
         const lastDay = new Date(year, month, 0).getDate();
         const rows = [];
 
@@ -1472,6 +1483,7 @@ const absensi = {
             const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             // (21 Des 2026) Tanggal merah yang BELUM tiba ikut ditampilkan (langsung semua libur di bulan itu).
             if (existingDates.has(dateStr)) continue;  // sudah ada baris asli (absen/Izin/Cuti/dll)
+            if (masukLibur.has(dateStr)) continue;     // terjadwal jaga: bukan libur bagi user ini
 
             const holidayName = (holidayDatesForYear || {})[dateStr];
             if (!holidayName) continue; // bukan tanggal merah - lewati (termasuk libur mingguan biasa)
