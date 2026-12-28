@@ -858,12 +858,13 @@ const permintaanBarang = {
         const imgP = this.detailTtd.pemohon;
         const sign = [imgP ? `<td><img src="data:image/png;base64,${imgP}" alt="TTD"></td>` : `<td class="pb-ok">✔</td>`].concat(p.steps.map(s => {
             const img = this.detailTtd[s.key];
+            if (s.tipe === 'asmen_anggaran' && s.status === 'Disetujui') return '<td class="pb-ok">✔</td>';
             return img ? `<td><img src="data:image/png;base64,${img}" alt="TTD"></td>` : '<td class="pb-blank">(.........)</td>';
         })).join('');
         const nama = [`<td>${this._e(p.pemohonNama)}</td>`].concat(p.steps.map(s => {
             const cls = s.status === 'Disetujui' ? 'ok' : (s.status === 'Ditolak' ? 'no' : 'wait');
             const ic = s.status === 'Disetujui' ? '✅' : (s.status === 'Ditolak' ? '❌' : '⏳');
-            return `<td class="pb-st-${cls}">${ic} ${this._e(s.status)}${s.nama ? `<small>${this._e(s.nama)}</small>` : ''}${s.tanggal ? `<small>${this._e(s.tanggal)}</small>` : ''}${(s.status === 'Disetujui' && s.catatan) ? `<small class="pb-step-note" style="display:block;margin-top:4px;padding:3px 6px;border-radius:6px;background:#f1f5f9;color:#475569;font-style:italic;font-weight:500;white-space:normal;text-transform:none;">Catatan: ${this._e(s.catatan)}</small>` : ''}</td>`;
+            return `<td class="pb-st-${cls}">${ic} ${this._e(s.tipe === 'asmen_anggaran' && s.status === 'Disetujui' ? 'Diteruskan' : s.status)}${s.nama ? `<small>${this._e(s.nama)}</small>` : ''}${s.tanggal ? `<small>${this._e(s.tanggal)}</small>` : ''}${(s.status === 'Disetujui' && s.catatan) ? `<small class="pb-step-note" style="display:block;margin-top:4px;padding:3px 6px;border-radius:6px;background:#f1f5f9;color:#475569;font-style:italic;font-weight:500;white-space:normal;text-transform:none;">Catatan: ${this._e(s.catatan)}</small>` : ''}</td>`;
         })).join('');
         return `<div class="pb-scroll"><table class="pb-table pb-steps"><thead><tr>${th}</tr></thead><tbody><tr>${sign}</tr><tr>${nama}</tr></tbody></table></div>`;
     },
@@ -1084,6 +1085,14 @@ const permintaanBarang = {
     },
 
     _approvePanel(p) {
+        if (p.langkahAktif === 'asmen_anggaran') {
+            return `<div class="pb-approve"><h4 class="pb-h4"><i class="fas fa-share"></i> Giliran Anda</h4>
+            <label class="pb-lbl">Catatan <small>(opsional)</small></label>
+            <textarea id="pb-catatan" rows="2" placeholder="Catatan untuk pemohon dan pejabat berikutnya..."></textarea>
+            <div class="pb-actions">
+                <button type="button" class="pb-btn pb-btn-ok" id="pb-btn-setuju" onclick="permintaanBarang.putuskan('Disetujui')"><i class="fas fa-arrow-right"></i> Lanjutkan</button>
+            </div></div>`;
+        }
         let pilih = '';
         if (p.langkahAktif === 'direktur') {
             const opts = this.ctx.pengadaanList.map(x => `<option value="${this._e(x.id)}">${this._e(x.nama)}${x.jabatan ? ' - ' + this._e(x.jabatan) : ''}</option>`).join('');
@@ -1162,8 +1171,8 @@ const permintaanBarang = {
         if (keputusan === 'Disetujui') {
             const selP = document.getElementById('pb-pengadaan');
             if (selP && !selP.value) { toast.error('Tunjuk Pejabat Pengadaan terlebih dahulu.'); return; }
-            ttd = this._exportSignature();
-            if (!ttd) { toast.error('Tanda tangan wajib diisi sebelum menyetujui.'); return; }
+            ttd = p.langkahAktif === 'asmen_anggaran' ? '' : this._exportSignature();
+            if (!ttd && p.langkahAktif !== 'asmen_anggaran') { toast.error('Tanda tangan wajib diisi sebelum menyetujui.'); return; }
         } else {
             if (!catatan) { toast.error('Isi alasan penolakan pada kolom catatan.'); return; }
             if (!await this._confirm({ judul: 'Tolak Permintaan', pesan: 'Tolak permintaan ini? Pemohon akan diberi tahu alasan penolakan Anda.', ok: 'Ya, Tolak', icon: 'fa-circle-xmark' })) return;
@@ -1292,7 +1301,7 @@ const permintaanBarang = {
             <td class="c">${e(it.jumlah)}</td><td class="c">${e(it.satuan)}</td><td>${e(it.keterangan || '')}</td></tr>`).join('');
 
         const baris = [{ jabatan: 'Pemohon,<br>' + e(p.pemohonJabatan || ''), nama: e(p.pemohonNama), img: this.detailTtd.pemohon ? `<img src="data:image/png;base64,${this.detailTtd.pemohon}">` : '', tgl: e(p.tanggal) }]
-            .concat(p.steps.map(s => {
+            .concat(p.steps.filter(s => s.tipe !== 'asmen_anggaran').map(s => {
                 const img = this.detailTtd[s.key];
                 let nama = e(s.nama);
                 let jab = e(s.jabatan);
