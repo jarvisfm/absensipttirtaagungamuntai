@@ -2516,3 +2516,11 @@ const karyawanManager = {
 
 window.initKaryawan = () => { karyawanManager.init(); };
 window.karyawanManager = karyawanManager;
+
+// Pangkat <-> Golongan otomatis di form Data Karyawan (admin). Urutan pilihan keduanya sejajar:
+// A/1 = Pegawai Dasar Muda ... D/4 = Staf Utama. Hanya jalan saat admin memilih, data tersimpan tidak diubah.
+document.addEventListener('change', (e) => {
+    const pasangan = { 'p-golongan': 'p-pangkat', 'p-pangkat': 'p-golongan' }[e.target && e.target.id];
+    const lain = pasangan && document.getElementById(pasangan);
+    if (lain) lain.selectedIndex = e.target.selectedIndex;
+});
