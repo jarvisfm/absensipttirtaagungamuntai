@@ -3921,3 +3921,62 @@ window.initAttendanceReports = () => adminReports.initAttendanceReports();
 window.initJurnalReports = () => adminReports.initJurnalReports();
 window.initLeaveReports = () => adminReports.initLeaveReports();
 window.adminReports = adminReports;
+
+// [TAMBAHAN 2026-12-28] Tombol Tutup/Buka pada filter Rekap Absensi (gaya di css/admin.css, "FILTER REKAP ABSENSI").
+// Saat ditutup, kolom filter disembunyikan dan tersisa bilah tipis berisi ringkasan filter aktif; filter tetap menempel.
+(function () {
+    function pasang() {
+        const card = document.querySelector('#page-attendance-reports .reports-filters-card');
+        const fields = card && card.querySelector('.reports-filters');
+        if (!card || !fields || card.querySelector('.taa-filter-bar')) return;
+
+        const bar = document.createElement('div');
+        bar.className = 'taa-filter-bar';
+        bar.innerHTML =
+            '<div class="taa-filter-title"><i class="fas fa-sliders-h"></i><span>Filter</span><span class="taa-filter-count" hidden></span></div>' +
+            '<div class="taa-filter-summary"></div>' +
+            '<button type="button" class="taa-filter-toggle" aria-expanded="true"><span>Tutup</span><i class="fas fa-chevron-up"></i></button>';
+        card.insertBefore(bar, card.firstChild);
+        if (!fields.id) fields.id = 'attendance-filters-fields';
+
+        const btn = bar.querySelector('.taa-filter-toggle');
+        btn.setAttribute('aria-controls', fields.id);
+        const ringkasan = bar.querySelector('.taa-filter-summary');
+        const hitung = bar.querySelector('.taa-filter-count');
+
+        const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const tgl = (v) => { const p = String(v).split('-'); return p.length === 3 ? `${+p[2]} ${BULAN[+p[1] - 1].substring(0, 3)} ${p[0]}` : v; };
+        function isiRingkasan() {
+            const item = [];
+            const ambil = (id) => document.getElementById(id);
+            const nama = ambil('attendance-name-filter');
+            if (nama && nama.value.trim()) item.push('Cari: ' + nama.value.trim());
+            ['attendance-bagian-filter', 'attendance-unit-filter', 'attendance-jadwal-filter'].forEach(id => {
+                const el = ambil(id);
+                if (el && el.value) item.push(el.options[el.selectedIndex].text);
+            });
+            const bln = ambil('attendance-month-filter');
+            if (bln && /^\d{4}-\d{2}$/.test(bln.value)) item.push(BULAN[+bln.value.substring(5) - 1] + ' ' + bln.value.substring(0, 4));
+            const dari = ambil('attendance-date-from-filter'), sampai = ambil('attendance-date-to-filter');
+            if (dari && dari.value) item.push('Dari ' + tgl(dari.value));
+            if (sampai && sampai.value) item.push('s.d. ' + tgl(sampai.value));
+            ringkasan.textContent = item.length ? item.join(' \u2022 ') : 'Semua data';
+            ringkasan.title = ringkasan.textContent;
+            hitung.textContent = item.length;
+            hitung.hidden = !item.length;
+        }
+        function atur(tutup) {
+            if (tutup) isiRingkasan();
+            card.classList.toggle('taa-collapsed', tutup);
+            btn.setAttribute('aria-expanded', String(!tutup));
+            btn.querySelector('span').textContent = tutup ? 'Buka' : 'Tutup';
+        }
+        btn.addEventListener('click', () => atur(!card.classList.contains('taa-collapsed')));
+        // Ringkasan tetap mengikuti saat filter diubah (mis. lewat tombol lain) selagi bilah ditutup.
+        card.addEventListener('input', () => { if (card.classList.contains('taa-collapsed')) isiRingkasan(); });
+        card.addEventListener('change', () => { if (card.classList.contains('taa-collapsed')) isiRingkasan(); });
+        isiRingkasan();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang);
+    else pasang();
+})();
