@@ -2479,7 +2479,11 @@ const absensi = {
             case 'after-break': payload.breakEnd   = timeStr; break;
             case 'clock-out':   payload.clockOut   = timeStr; break;
         }
-        payload.verificationPhoto     = verificationData.photo || '';
+        // [PERCEPATAN 28 Des 2026] Foto verifikasi HANYA dikirim saat Masuk - server memang membuangnya untuk
+        // Istirahat/Kembali/Pulang (lihat saveAttendanceData di Attendance.gs), jadi mengirimnya cuma memperlambat
+        // (foto bisa sampai 500 KB). Kuncinya DIHAPUS, bukan dikosongkan, supaya foto Masuk yang sudah tersimpan tidak tertimpa.
+        if (action === 'clock-in') payload.verificationPhoto = verificationData.photo || '';
+        else delete payload.verificationPhoto;
         payload.verificationLocation  = verificationData.location || '';
         payload.verificationTimestamp = verificationData.timestamp || '';
         // Skor kecocokan wajah & penanda "perlu ditinjau admin" (lihat
