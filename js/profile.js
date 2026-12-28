@@ -1534,6 +1534,10 @@ const profileManager = {
             }
 
             toast.success('Golongan berhasil disimpan!');
+            if (result.sinkron) { // tab Kekaryawanan ikut berubah, supaya Simpan Perubahan tidak menimpa dengan nilai lama
+                document.getElementById('pf-golongan').value = result.sinkron.golongan;
+                document.getElementById('pf-pangkat').value  = result.sinkron.pangkat;
+            }
             this.resetGolonganForm();
             this.closeGolonganModal();
             await this.loadRiwayatGolongan();
@@ -1551,6 +1555,10 @@ const profileManager = {
             const result = await api.deleteRiwayatGolongan(id, 'user');
             if (result.success) {
                 toast.success('Riwayat Golongan dihapus');
+                if (result.sinkron) { // tab Kekaryawanan ikut berubah, supaya Simpan Perubahan tidak menimpa dengan nilai lama
+                    document.getElementById('pf-golongan').value = result.sinkron.golongan;
+                    document.getElementById('pf-pangkat').value  = result.sinkron.pangkat;
+                }
                 await this.loadRiwayatGolongan();
             } else {
                 toast.error(result.error || 'Gagal menghapus');
