@@ -2146,6 +2146,10 @@ const karyawanManager = {
             }
 
             toast.success('Golongan berhasil disimpan!');
+            if (result.sinkron) { // tab Kekaryawanan ikut berubah, supaya Simpan Perubahan tidak menimpa dengan nilai lama
+                document.getElementById('p-golongan').value = result.sinkron.golongan;
+                document.getElementById('p-pangkat').value  = result.sinkron.pangkat;
+            }
             this.resetGolonganFormAdmin();
             this.closeGolonganModalAdmin();
             await this.loadRiwayatGolonganAdmin(this.editingId);
@@ -2161,6 +2165,10 @@ const karyawanManager = {
             const result = await api.deleteRiwayatGolongan(id, 'admin');
             if (result.success) {
                 toast.success('Riwayat Golongan dihapus');
+                if (result.sinkron) { // tab Kekaryawanan ikut berubah, supaya Simpan Perubahan tidak menimpa dengan nilai lama
+                    document.getElementById('p-golongan').value = result.sinkron.golongan;
+                    document.getElementById('p-pangkat').value  = result.sinkron.pangkat;
+                }
                 await this.loadRiwayatGolonganAdmin(this.editingId);
             } else {
                 toast.error(result.error || 'Gagal menghapus');
