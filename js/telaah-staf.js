@@ -215,7 +215,7 @@ const telaahStaf = {
                     <small>${this._e(x.pembuatNama)} · sebagai ${this._e(x.jabatan)}</small>
                 </div>
                 <div class="tl-row-act" style="align-items:center">
-                    ${this._statusChip(x.status)}
+                    ${x.key === 'anggaran' ? this._statusChip(x.status).replace('Disetujui', 'Diteruskan') : this._statusChip(x.status)}
                     <button class="tl-btn tl-btn-sm ${x.status === 'Menunggu' ? 'tl-btn-primary' : ''}" onclick="telaahStaf.openApprover('${x.telaahId}','${x.key}')">
                         <i class="fas fa-eye"></i> ${x.status === 'Menunggu' ? 'Proses' : 'Lihat'}</button>
                 </div>
@@ -569,7 +569,7 @@ const telaahStaf = {
                 if (!this._disp || this._apv || this._lp || this._ajukanBusy) return;
                 const res = await api.getTelaahDisposisi(this._disp.telaah.id);
                 if (!res || !res.success || !this._disp || this._apv || this._lp || this._ajukanBusy) return;
-                const f = d => JSON.stringify([d.diajukan, d.ditolak, d.selesai, (d.rows || []).map(r => [r.status, r.alasan, r.catatan, r.dipilih, r.tgl, r.nama, r.paraf ? r.paraf.length : 0])]);
+                const f = d => JSON.stringify([d.diajukan, d.ditolak, d.selesai, d.anggaran, (d.rows || []).map(r => [r.status, r.alasan, r.catatan, r.dipilih, r.tgl, r.nama, r.paraf ? r.paraf.length : 0])]);
                 if (f(res.data) !== f(this._disp)) {
                     this._disp = res.data;
                     this._renderDisposisi({ keep: true });
@@ -602,7 +602,8 @@ const telaahStaf = {
 
     _renderDisposisi(opts) {
         const d = this._disp;
-        const berikut = (d.rows || []).find(r => r.status === 'Menunggu');
+        const ag = d.anggaran;
+        const berikut = (ag && ag.status === 'Menunggu' ? ag : null) || (d.rows || []).find(r => r.status === 'Menunggu');
         const sukses = opts && opts.sukses ? `<div class="tl-alert tl-alert-ok tl-sukses"><i class="fas fa-circle-check"></i> <span>Disposisi berhasil diajukan${berikut ? ' dan sekarang menunggu <b>' + this._e(berikut.jabatan) + '</b>' : ''}.</span></div>` : '';
         const langkah = d.rows.map((r, i) => `
             <div class="tl-step ${r.status === 'Menunggu' ? 'now' : ''}">
@@ -617,6 +618,17 @@ const telaahStaf = {
                 ${this._statusChip(r.status, r.alasan)}
             </div>`).join('');
 
+        const langkahAg = ag ? `
+            <div class="tl-step ${ag.status === 'Menunggu' ? 'now' : ''}">
+                <div class="tl-step-no"><i class="fas fa-share"></i></div>
+                <div class="tl-step-main">
+                    <b>${this._e(ag.jabatan)}</b>
+                    ${ag.nama ? `<small>${this._e(ag.nama)}${ag.tgl ? ' · ' + this._e(ag.tgl) : ''}</small>` : ''}
+                    ${!this._kosong(ag.catatan) ? `<div class="tl-cat tl-doc">${richNote.view(ag.catatan)}</div>` : ''}
+                </div>
+                ${this._statusChip(ag.status).replace('Disetujui', 'Diteruskan')}
+            </div>` : '';
+
         let aksi;
         if (!d.diajukan) aksi = `<button class="tl-btn tl-btn-primary" onclick="telaahStaf.ajukan()"><i class="fas fa-paper-plane"></i> Ajukan Disposisi</button>`;
         else if (d.ditolak) aksi = `<button class="tl-btn tl-btn-primary" onclick="telaahStaf.ajukan()"><i class="fas fa-rotate"></i> Ajukan Ulang</button>`;
@@ -629,7 +641,7 @@ const telaahStaf = {
             <div class="tl-modal-body">
                 ${sukses}
                 <div class="tl-alert"><i class="fas fa-circle-info"></i> Disposisi berjalan berurutan. Tiap pejabat menyetujui dan memberi paraf dari akunnya sendiri. Langkah yang belum punya akun dilewati otomatis.</div>
-                ${langkah}
+                ${langkahAg}${langkah}
                 ${d.ditolak ? '<div class="tl-alert tl-alert-err"><i class="fas fa-circle-xmark"></i> Disposisi ditolak. Perbaiki telaahan bila perlu, lalu ajukan ulang; proses dilanjutkan dari pejabat yang menolak.</div>' : ''}
             </div>
             <div class="tl-modal-foot"><button class="tl-btn" onclick="telaahStaf._closeModal()">Tutup</button>${aksi}</div></div>`, opts && opts.keep ? { keep: true } : undefined);
@@ -719,11 +731,18 @@ const telaahStaf = {
                 <div class="tl-view">${lp.foto.map(f => `<img src="${this._foto(f.fileId)}" alt="Lampiran" title="${this._e(f.ket)}" onclick="window.open(this.src,'_blank')">`).join('')}</div></div>` : '';
         const riw = (d.riwayat || []).length ? `
             <div class="tl-box-green" style="background:rgba(99,102,241,.06);border-color:rgba(99,102,241,.25)"><b style="font-size:.82rem">Disposisi pejabat sebelumnya</b>
-                ${d.riwayat.map(r => `<div style="padding:4px 0;font-size:.82rem"><b>${this._e(r.jabatan)}</b> (${this._e(r.nama)}) ${this._statusChip(r.status)}
+                ${d.riwayat.map(r => `<div style="padding:4px 0;font-size:.82rem"><b>${this._e(r.jabatan)}</b> (${this._e(r.nama)}) ${r.key === 'anggaran' ? this._statusChip(r.status).replace('Disetujui', 'Diteruskan') : this._statusChip(r.status)}
                     ${!this._kosong(r.catatan) ? `<div class="tl-cat tl-doc">${richNote.view(r.catatan)}</div>` : ''}</div>`).join('')}</div>` : '';
 
         let aksi = '';
-        if (d.bisaAct) {
+        if (d.bisaAct && d.key === 'anggaran') {
+            aksi = `<div class="tl-approve">
+                <label class="tl-lbl">Catatan <small>(opsional)</small></label>
+                ${richNote.editorHtml('tl-dp-cat', { placeholder: 'Catatan untuk pembuat dan pejabat berikutnya...' })}
+                <div class="tl-actions">
+                    <button class="tl-btn tl-btn-ok" id="tl-btn-setuju" onclick="telaahStaf.putuskan('Disetujui')"><i class="fas fa-arrow-right"></i> Lanjutkan</button>
+                </div></div>`;
+        } else if (d.bisaAct) {
             const pilih = d.key === 'direktur' ? `
                 <label class="tl-lbl">Tunjuk Pejabat Pelaksana Pengadaan <small>(wajib untuk Setujui)</small></label>
                 <select id="tl-ditunjuk"><option value="">-- Pilih Pejabat Pengadaan --</option>
@@ -751,7 +770,7 @@ const telaahStaf = {
             <div class="tl-modal-body">${this._docHtml(t)}${lamp}${riw}${aksi}</div>
             <div class="tl-modal-foot"><button class="tl-btn" onclick="telaahStaf._closeModal()">Tutup</button></div></div>`);
         this._apv = d;
-        if (d.bisaAct) this._initSig('tl-paraf', '_psig', 110);
+        if (d.bisaAct && d.key !== 'anggaran') this._initSig('tl-paraf', '_psig', 110);
     },
 
     async putuskan(keputusan) {
@@ -764,8 +783,8 @@ const telaahStaf = {
                 ditunjuk = this._val('tl-ditunjuk');
                 if (!ditunjuk) { toast.error('Pilih Pejabat Pelaksana Pengadaan yang ditunjuk.'); return; }
             }
-            paraf = this._exportPng(this._psig, 300);
-            if (!paraf) { toast.error('Paraf wajib diisi untuk menyetujui.'); return; }
+            paraf = d.key === 'anggaran' ? '' : this._exportPng(this._psig, 300);
+            if (!paraf && d.key !== 'anggaran') { toast.error('Paraf wajib diisi untuk menyetujui.'); return; }
         } else {
             if (!catatan) { toast.error('Isi alasan penolakan pada kolom catatan.'); return; }
             if (!await this._confirm({ judul: 'Tolak Disposisi', pesan: 'Tolak disposisi ini? Pembuat telaahan akan diberi tahu alasan Anda.', ok: 'Ya, Tolak', icon: 'fa-circle-xmark' })) return;
@@ -780,7 +799,7 @@ const telaahStaf = {
             const res = await api.approveTelaahDisposisi({ telaahId: d.telaahId, key: d.key, keputusan, catatan, paraf, ditunjuk });
             if (!res || !res.success) throw new Error((res && res.error) || 'Gagal memproses');
             // Berhasil: tampilkan centang + notifikasi sambil memuat ulang daftar, lalu tutup modal dengan transisi.
-            this._setBusy('ok', setuju ? 'Disposisi berhasil disetujui' : 'Disposisi berhasil ditolak');
+            this._setBusy('ok', setuju ? (d.key === 'anggaran' ? 'Telaahan berhasil dilanjutkan' : 'Disposisi berhasil disetujui') : 'Disposisi berhasil ditolak');
             toast.success(res.message || 'Berhasil');
             await Promise.all([this.init(), new Promise(r => setTimeout(r, 1100))]);
             this._ajukanBusy = false;
