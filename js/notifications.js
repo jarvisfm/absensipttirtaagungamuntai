@@ -477,6 +477,13 @@ const notifications = {
                         desc: esc(`${r.nomor || ''}${r.catatan ? ' — ' + pendek(r.catatan, 80) : ''}`),
                         time: waktu
                     });
+                } else if (st.status === 'Disetujui' && st.tipe === 'asmen_anggaran') {
+                    add({
+                        icon: 'fa-share', color: '#10B981',
+                        title: esc(`Permintaan Barang diteruskan oleh ${siapa}`),
+                        desc: esc(`${r.nomor || ''}${st.catatan ? ' — ' + pendek(st.catatan, 80) : ''}`),
+                        time: waktu
+                    });
                 } else if (st.status === 'Disetujui') {
                     if (st.tipe === 'pengadaan') {
                         add({
@@ -611,7 +618,9 @@ const notifications = {
                 dp.langkah.forEach(st => {
                     const waktu = iso(st.tanggal);
                     const siapa = [st.jabatan, st.nama ? `(${st.nama})` : ''].filter(Boolean).join(' ');
-                    if (st.status === 'Disetujui') {
+                    if (st.status === 'Disetujui' && st.key === 'anggaran') {
+                        if (baru(waktu)) add({ icon: 'fa-share', color: '#10B981', title: esc(`Telaahan Staf diteruskan oleh ${siapa}`), desc: esc(`${nomor}${st.catatan ? ' — ' + pendek(st.catatan, 80) : ''}`), time: waktu });
+                    } else if (st.status === 'Disetujui') {
                         terakhirSetuju = waktu || terakhirSetuju;
                         if (!baru(waktu)) return;
                         add({ icon: 'fa-check-circle', color: '#10B981', title: esc(`Disposisi Telaahan disetujui oleh ${siapa}`), desc: esc(nomor), time: waktu });
