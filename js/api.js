@@ -119,9 +119,26 @@ function _retryDelay(attempt) {
 // dst) tidak diberi jeda ini sama sekali, supaya tidak membuat aplikasi
 // terasa lambat untuk hal-hal yang memang tidak rawan serentak seperti
 // ini.
+// [PERCEPATAN 28 Des 2026] Jeda acak 0-2 detik di atas TETAP ADA (perlindungan lonjakan serentak tidak berkurang),
+// tetapi sekarang dihitung sejak KAMERA VERIFIKASI DIBUKA (face-recognition.js init() memanggil
+// _burstSpreadSiapkan()), jadi jeda itu berjalan bersamaan dengan proses scan wajah. Saat simpan benar-benar dikirim,
+// jeda biasanya sudah habis -> karyawan tidak menunggu tambahan. Alur lain yang tidak melewati kamera (mis. sinkron
+// antrean offline) tetap memakai jeda penuh dari saat dikirim, persis seperti sebelumnya.
+let _saveBoleh = 0;      // waktu paling cepat simpan boleh dikirim (epoch ms)
+let _saveDisiapkan = 0;  // kapan jeda disiapkan; lewat 3 menit dianggap basi
+function _burstSpreadSiapkan() {
+    _saveDisiapkan = Date.now();
+    _saveBoleh = _saveDisiapkan + Math.random() * 2000;
+}
 function _burstSpreadDelay(action) {
     if (action !== 'saveAttendance') return Promise.resolve();
-    const delayMs = Math.random() * 2000;
+    let delayMs;
+    if (_saveBoleh && Date.now() - _saveDisiapkan < 180000) {
+        delayMs = Math.max(0, _saveBoleh - Date.now()); // sisa jeda yang belum terlewati selama verifikasi
+    } else {
+        delayMs = Math.random() * 2000; // tidak lewat kamera: jeda penuh seperti semula
+    }
+    _saveBoleh = 0;
     return new Promise(resolve => setTimeout(resolve, delayMs));
 }
 
