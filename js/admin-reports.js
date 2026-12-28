@@ -3925,6 +3925,20 @@ window.adminReports = adminReports;
 // [TAMBAHAN 2026-12-28] Tombol Tutup/Buka pada filter Rekap Absensi (gaya di css/admin.css, "FILTER REKAP ABSENSI").
 // Saat ditutup, kolom filter disembunyikan dan tersisa bilah tipis berisi ringkasan filter aktif; filter tetap menempel.
 (function () {
+    // Tinggi top bar sebenarnya diukur, bukan ditebak (72px), supaya filter yang menempel (termasuk bilah saat
+    // ditutup) selalu berhenti tepat di bawah top bar berapa pun tingginya di layar/zoom pengguna.
+    function sinkronTopbar() {
+        const tb = document.querySelector('.top-bar');
+        if (tb && tb.offsetHeight > 0) document.documentElement.style.setProperty('--taa-topbar-h', tb.offsetHeight + 'px');
+    }
+    function pantauTopbar() {
+        sinkronTopbar();
+        window.addEventListener('resize', sinkronTopbar);
+        setTimeout(sinkronTopbar, 500);
+        setTimeout(sinkronTopbar, 1500);
+        const tb = document.querySelector('.top-bar');
+        if (tb && window.ResizeObserver) new ResizeObserver(sinkronTopbar).observe(tb);
+    }
     function pasang() {
         const card = document.querySelector('#page-attendance-reports .reports-filters-card');
         const fields = card && card.querySelector('.reports-filters');
@@ -3977,6 +3991,7 @@ window.adminReports = adminReports;
         card.addEventListener('change', () => { if (card.classList.contains('taa-collapsed')) isiRingkasan(); });
         isiRingkasan();
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang);
-    else pasang();
+    const mulai = () => { pantauTopbar(); pasang(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulai);
+    else mulai();
 })();
