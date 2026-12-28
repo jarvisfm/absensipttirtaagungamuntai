@@ -178,6 +178,8 @@ const faceRecognition = {
 
     init(action) {
         this.currentAction = action;
+        // [PERCEPATAN 28 Des 2026] Mulai hitung jeda anti-lonjakan simpan absen dari SINI (bersamaan dengan scan wajah) - lihat api.js.
+        try { if (typeof _burstSpreadSiapkan === 'function') _burstSpreadSiapkan(); } catch (e) { /* hanya optimasi */ }
         // [TAMBAHAN 2026-11-10] Konteks "Absen Ulang Sanggahan" (diisi absensi.handleReAbsen() SESUDAH init() ini).
         // Direset tiap init() supaya absen biasa yang dimulai belakangan tidak ikut terbawa konteks lama.
         this._reAbsenCtx = null;
