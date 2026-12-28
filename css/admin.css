@@ -962,3 +962,61 @@
         overflow-x: clip;
     }
 }
+
+/* ============================================================
+   FILTER REKAP ABSENSI: tombol Tutup / Buka
+   Saat ditutup, kolom filter disembunyikan dan tersisa bilah tipis (tetap menempel) berisi ringkasan filter aktif,
+   sehingga rekap bisa dilihat penuh tanpa kehilangan akses ke filter. Bilahnya dipasang oleh js/admin-reports.js.
+   ============================================================ */
+#page-attendance-reports .taa-filter-bar {
+    display: flex; align-items: center; gap: 10px; min-height: 34px; margin-bottom: 10px;
+}
+#page-attendance-reports .taa-filter-title {
+    display: inline-flex; align-items: center; gap: 7px; flex: none;
+    font-size: .8rem; font-weight: 700; color: var(--text-primary, #0f172a);
+}
+#page-attendance-reports .taa-filter-title i { color: var(--primary-color, #f97316); }
+#page-attendance-reports .taa-filter-count {
+    min-width: 20px; padding: 1px 7px; border-radius: 999px; text-align: center;
+    font-size: .68rem; font-weight: 700; color: #fff; background: var(--primary-color, #f97316);
+}
+#page-attendance-reports .taa-filter-count[hidden] { display: none; }
+#page-attendance-reports .taa-filter-summary {
+    display: none; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-size: .78rem; color: var(--text-secondary, #64748b);
+}
+#page-attendance-reports .taa-filter-toggle {
+    margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .75rem; font-weight: 600;
+    color: var(--text-primary, #0f172a); background: var(--bg-primary, #f1f5f9); border: 1px solid var(--border-color, #e2e8f0);
+    transition: background-color .2s ease, transform .2s ease;
+}
+#page-attendance-reports .taa-filter-toggle:hover { background: var(--border-color, #e2e8f0); }
+#page-attendance-reports .taa-filter-toggle i { font-size: .7rem; transition: transform .3s ease; }
+#page-attendance-reports .reports-filters-card.taa-collapsed .taa-filter-toggle i { transform: rotate(180deg); }
+
+#page-attendance-reports .reports-filters-card .reports-filters {
+    max-height: 700px; opacity: 1; transition: max-height .3s ease, opacity .2s ease;
+}
+#page-attendance-reports .reports-filters-card.taa-collapsed {
+    padding-top: 8px; padding-bottom: 8px;
+}
+#page-attendance-reports .reports-filters-card.taa-collapsed .taa-filter-bar { margin-bottom: 0; }
+#page-attendance-reports .reports-filters-card.taa-collapsed .taa-filter-summary { display: block; }
+#page-attendance-reports .reports-filters-card.taa-collapsed .reports-filters {
+    max-height: 0; opacity: 0; overflow: hidden; margin: 0; padding: 0; pointer-events: none;
+}
+
+@media (max-width: 768px) {
+    /* Bilah ikut menempel di dalam kartu yang bisa digeser */
+    #page-attendance-reports .taa-filter-bar {
+        position: sticky; top: -10px; z-index: 2; margin: -10px -10px 8px; padding: 10px;
+        background: var(--bg-secondary, #fff);
+    }
+    #page-attendance-reports .reports-filters-card.taa-collapsed { max-height: none; overflow: visible; padding: 10px; }
+    #page-attendance-reports .reports-filters-card.taa-collapsed .taa-filter-bar { position: static; margin: 0; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #page-attendance-reports .reports-filters-card .reports-filters,
+    #page-attendance-reports .taa-filter-toggle i { transition: none; }
+}
