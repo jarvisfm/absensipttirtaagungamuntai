@@ -14,7 +14,7 @@
             <div class="ub-bar" style="width:40%;height:100%;border-radius:99px;background:var(--color-primary);"></div>
         </div></div>`;
     const gaya = document.createElement('style');
-    gaya.textContent = '.ub-bar{animation:ubJalan 1.1s ease-in-out infinite}@keyframes ubJalan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}';
+    gaya.textContent = '#ub-stat th{font-size:.66rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase}#ub-stat tbody tr:hover{background:#f8fafc}.ub-bar{animation:ubJalan 1.1s ease-in-out infinite}@keyframes ubJalan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}';
     document.head.appendChild(gaya);
 
     async function popup(user) {
@@ -41,18 +41,28 @@
         document.body.appendChild(o);
     }
 
+    // Tampilan disamakan dengan kartu "Pensiun 1 Tahun Yang Akan Datang".
     async function statistik(anchor) {
+        const acuan = anchor.parentElement;
         const kartu = document.createElement('div');
         kartu.id = 'ub-stat';
-        kartu.style.cssText = 'background:var(--card-bg,#fff);border-radius:16px;padding:1rem;margin-top:1rem;box-shadow:0 4px 16px rgba(15,23,42,.08);grid-column:1/-1;';
-        kartu.innerHTML = loading('Memuat usulan KGB &amp; Pangkat…');
-        (anchor.parentElement || anchor).after(kartu);
+        kartu.className = Array.from(acuan.classList).filter(c => !c.startsWith('taa-')).join(' ');
+        kartu.style.gridColumn = '1 / -1';
+        const judul = n => `<div class="card-header"><h3>Usulan KGB &amp; Pangkat${n === undefined ? '' : ' (' + n + ')'}</h3></div>`;
+        kartu.innerHTML = judul() + loading('Memuat usulan KGB &amp; Pangkat…');
+        acuan.after(kartu);
         const res = await ambil(true);
-        if (!res.success) { kartu.textContent = res.error || 'Gagal memuat usulan KGB & Pangkat'; return; }
-        kartu.innerHTML = `<h3 style="font-size:.95rem;margin-bottom:.6rem;">Usulan KGB &amp; Pangkat (${res.data.length})</h3>
-            <div style="overflow:auto;max-height:320px;"><table style="width:100%;font-size:.8rem;text-align:left;border-collapse:collapse;">
-            <tr><th>NIK</th><th>Nama</th><th>Usulan</th><th>TMT Terakhir</th><th>Jatuh Tempo</th></tr>
-            ${res.data.map(d => `<tr style="border-top:1px solid var(--border-color);"><td style="padding:.45rem 0;">${esc(d.nik)}</td><td>${esc(d.nama)}</td><td>${d.jenis === 'kgb' ? 'KGB' : 'Pangkat'}</td><td>${tgl(d.tmtTerakhir)}</td><td>${tgl(d.jatuhTempo)}</td></tr>`).join('') || '<tr><td colspan="5">Belum ada yang perlu mengusulkan.</td></tr>'}
+        const pesan = t => `<p style="text-align:center;color:var(--text-muted);padding:1rem;font-size:0.85rem;">${t}</p>`;
+        if (!res.success) { kartu.innerHTML = judul() + pesan(esc(res.error || 'Gagal memuat usulan KGB & Pangkat')); return; }
+        if (!res.data.length) { kartu.innerHTML = judul(0) + pesan('Belum ada karyawan yang perlu mengusulkan'); return; }
+        const sel = (isi, awal) => `<td style="padding:${awal ? '0.5rem 0.5rem 0.5rem 0' : '0.5rem'};">${isi}</td>`;
+        kartu.innerHTML = judul(res.data.length) + `
+            <div style="overflow:auto;max-height:360px;padding:0 var(--spacing-md) var(--spacing-md);">
+            <table style="width:100%;border-collapse:collapse;font-size:var(--font-size-sm);white-space:nowrap;">
+                <thead><tr style="text-align:left;color:var(--text-muted);">
+                    ${['NIK', 'Nama', 'Usulan', 'TMT Terakhir', 'Jatuh Tempo'].map((h, i) => `<th style="padding:${i ? '0.5rem' : '0.5rem 0.5rem 0.5rem 0'};">${h}</th>`).join('')}
+                </tr></thead>
+                <tbody>${res.data.map(d => `<tr style="border-top:1px solid var(--border-color);">${sel(esc(d.nik || '-'), true)}${sel(esc(d.nama || '-'))}${sel(d.jenis === 'kgb' ? 'KGB' : 'Pangkat')}${sel(tgl(d.tmtTerakhir))}${sel(tgl(d.jatuhTempo))}</tr>`).join('')}</tbody>
             </table></div>`;
     }
 
