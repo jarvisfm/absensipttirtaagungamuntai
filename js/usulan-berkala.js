@@ -4,7 +4,7 @@
     const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const tgl = v => v ? v.split('-').reverse().join('-') : '-';
     const tampil = id => { const el = document.getElementById(id); return el && el.offsetParent !== null ? el : null; };
-    const ambil = () => api.request('getUsulanBerkala', { ...api._pbAuth() });
+    const ambil = statistikSemua => api.request('getUsulanBerkala', { statistik: !!statistikSemua, ...api._pbAuth() });
     const sudah = {};
     // Spinner + progress bar berjalan (durasi server tidak diketahui, jadi tanpa persentase).
     const loading = teks => `<div role="status" style="text-align:center;padding:1rem 0;font-size:.85rem;color:var(--text-muted);">
@@ -47,7 +47,7 @@
         kartu.style.cssText = 'background:var(--card-bg,#fff);border-radius:16px;padding:1rem;margin-top:1rem;box-shadow:0 4px 16px rgba(15,23,42,.08);grid-column:1/-1;';
         kartu.innerHTML = loading('Memuat usulan KGB &amp; Pangkat…');
         (anchor.parentElement || anchor).after(kartu);
-        const res = await ambil();
+        const res = await ambil(true);
         if (!res.success) { kartu.textContent = res.error || 'Gagal memuat usulan KGB & Pangkat'; return; }
         kartu.innerHTML = `<h3 style="font-size:.95rem;margin-bottom:.6rem;">Usulan KGB &amp; Pangkat (${res.data.length})</h3>
             <div style="overflow:auto;max-height:320px;"><table style="width:100%;font-size:.8rem;text-align:left;border-collapse:collapse;">
@@ -107,7 +107,9 @@
         const passwordTerbuka = pw && pw.style.display === 'flex';
         const lewat = e => console.error('Usulan berkala:', e);
         if (tampil('page-dashboard') && !passwordTerbuka && !sudah[user.id]) { sudah[user.id] = true; popup(user).catch(lewat); }
-        const anchor = tampil('admin-pensiun-table');
+        const anchor = tampil('admin-pensiun-table') || tampil('dashboard-pensiun-table');
+        const lama = document.getElementById('ub-stat');
+        if (lama && anchor && lama.offsetParent === null) lama.remove(); // pindah dashboard (mode Admin/Karyawan)
         if (anchor && !document.getElementById('ub-stat')) statistik(anchor).catch(lewat);
         const set = tampil('page-settings');
         if (set && !document.getElementById('ub-set')) pengaturan(set.querySelector('.settings-container') || set).catch(lewat);
