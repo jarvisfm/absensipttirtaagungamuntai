@@ -84,7 +84,7 @@ const sanggahanAbsensi = {
         // 1 token = 1 tanggal absensi: pengajuan lain di tanggal yang sama tidak menambah pemakaian.
         const tanggalSet = new Set((this._historyRows || []).filter(r => {
             const d = new Date(r.createdAt);
-            return r.date && !isNaN(d.getTime()) && this._bulanWita(d) === bulanIni;
+            return r.status !== 'rejected' && r.date && !isNaN(d.getTime()) && this._bulanWita(d) === bulanIni;
         }).map(r => String(r.date)));
         const terpakai = tanggalSet.size;
         const sisa = Math.max(0, this.TOKEN_PER_BULAN - terpakai);
