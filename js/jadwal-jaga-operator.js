@@ -378,7 +378,7 @@ const jadwalJagaOperator = {
     // seperti SATPAM/TRD).
     _isOperatorShift(shift) {
         const s = String(shift || '').trim().toLowerCase();
-        return s.startsWith('operator') || s === 'satpam' || s === 'trd' || s.includes('jaga malam');
+        return s.startsWith('operator') || s === 'satpam' || s === 'trd'; // Jaga Malam tidak punya jadwal jaga, jadi tidak ditampilkan
     },
 
     // Karyawan Operator yang ditugaskan di unit ini saja (berdasarkan Unit
