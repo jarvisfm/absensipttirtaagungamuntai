@@ -92,16 +92,12 @@
             const tombol = kartu.querySelector('button');
             tombol.disabled = true;
             tombol.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menyimpan…';
-            const proses = document.createElement('div');
-            proses.innerHTML = loading('Menyimpan usulan…');
-            tombol.before(proses);
             let r;
             try {
                 r = await api.request('saveUsulanBerkala', { kgb: pilih('kgb'), pangkat: pilih('pangkat'), ...api._pbAuth() });
             } catch (e) {
                 r = { success: false, error: 'Gagal menyimpan, periksa koneksi' };
             }
-            proses.remove();
             tombol.disabled = false;
             tombol.textContent = 'Simpan Usulan';
             if (window.toast) r.success ? toast.success('Usulan disimpan') : toast.error(r.error || 'Gagal menyimpan');
