@@ -1,0 +1,91 @@
+/* [2026-12-29] Tampilan ringkas & modern: modal SPPD, Sanggahan Absensi, SPK */
+#modal-surat-tugas,
+#modal-sanggahan-absensi,
+#modal-spk { align-items:center !important;padding:16px !important;background:rgba(15,23,42,.55) !important;backdrop-filter:blur(3px); }
+#modal-surat-tugas .modal-container,
+#modal-sanggahan-absensi .modal-container,
+#modal-spk .modal-container { width:100% !important;max-width:440px !important;max-height:82vh !important;max-height:82dvh !important;border-radius:20px !important;overflow-x:hidden;overscroll-behavior:contain;box-shadow:0 24px 60px rgba(15,23,42,.28);animation:absModalIn .22s ease !important; }
+#modal-surat-tugas .modal-header,
+#modal-sanggahan-absensi .modal-header,
+#modal-spk .modal-header { position:sticky;top:0;z-index:3;background:#fff;padding:14px 16px !important;border-bottom:1px solid #eef1f5;gap:10px; }
+#modal-surat-tugas .modal-header h3,
+#modal-sanggahan-absensi .modal-header h3,
+#modal-spk .modal-header h3 { display:flex;align-items:center;gap:10px;margin:0;font-size:.98rem;line-height:1.3; }
+#modal-surat-tugas .modal-header h3 i,
+#modal-sanggahan-absensi .modal-header h3 i,
+#modal-spk .modal-header h3 i { display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;border-radius:11px;background:#FFF4E0;font-size:.95rem; }
+#modal-surat-tugas .modal-header + div,
+#modal-sanggahan-absensi .modal-header + div,
+#modal-spk .modal-header + div { padding:12px 16px 16px !important; }
+#modal-surat-tugas p,
+#modal-sanggahan-absensi p,
+#modal-spk p { font-size:.78rem !important;line-height:1.5;background:#F8FAFC;border-radius:12px;padding:10px 12px;margin:0 0 12px !important; }
+#modal-surat-tugas .form-group,
+#modal-sanggahan-absensi .form-group,
+#modal-spk .form-group { margin:10px 0 0 !important;min-width:0; }
+#modal-surat-tugas .form-group > label,
+#modal-sanggahan-absensi .form-group > label,
+#modal-spk .form-group > label { display:block;font-size:.76rem !important;margin-bottom:5px;color:#475569; }
+#modal-surat-tugas input:not([type=checkbox]):not([type=radio]):not([type=file]),
+#modal-surat-tugas textarea,
+#modal-surat-tugas select,
+#modal-sanggahan-absensi input:not([type=checkbox]):not([type=radio]):not([type=file]),
+#modal-sanggahan-absensi textarea,
+#modal-sanggahan-absensi select,
+#modal-spk input:not([type=checkbox]):not([type=radio]):not([type=file]),
+#modal-spk textarea,
+#modal-spk select { box-sizing:border-box;max-width:100%;padding:9px 12px !important;border:1px solid #E2E8F0 !important;border-radius:12px !important;background:#F8FAFC;font-size:.85rem; }
+#modal-surat-tugas input:focus,
+#modal-surat-tugas textarea:focus,
+#modal-surat-tugas select:focus,
+#modal-sanggahan-absensi input:focus,
+#modal-sanggahan-absensi textarea:focus,
+#modal-sanggahan-absensi select:focus,
+#modal-spk input:focus,
+#modal-spk textarea:focus,
+#modal-spk select:focus { outline:none;border-color:var(--color-primary) !important;background:#fff;box-shadow:0 0 0 3px rgba(245,158,11,.16); }
+#modal-surat-tugas #sa-sessions-list,
+#modal-surat-tugas #sa-alasan-list,
+#modal-surat-tugas #spk-sesi-list,
+#modal-sanggahan-absensi #sa-sessions-list,
+#modal-sanggahan-absensi #sa-alasan-list,
+#modal-sanggahan-absensi #spk-sesi-list,
+#modal-spk #sa-sessions-list,
+#modal-spk #sa-alasan-list,
+#modal-spk #spk-sesi-list { border:0 !important;padding:0 !important;min-height:0 !important; }
+#modal-surat-tugas #sa-sessions-list label,
+#modal-surat-tugas #sa-alasan-list label,
+#modal-surat-tugas #spk-sesi-list label,
+#modal-sanggahan-absensi #sa-sessions-list label,
+#modal-sanggahan-absensi #sa-alasan-list label,
+#modal-sanggahan-absensi #spk-sesi-list label,
+#modal-spk #sa-sessions-list label,
+#modal-spk #sa-alasan-list label,
+#modal-spk #spk-sesi-list label { display:flex;align-items:center;gap:10px;margin:0;padding:9px 12px;border:1px solid #E2E8F0;border-radius:12px;font-size:.83rem !important;cursor:pointer; }
+#modal-surat-tugas #sa-sessions-list label:has(input:checked),
+#modal-surat-tugas #sa-alasan-list label:has(input:checked),
+#modal-surat-tugas #spk-sesi-list label:has(input:checked),
+#modal-sanggahan-absensi #sa-sessions-list label:has(input:checked),
+#modal-sanggahan-absensi #sa-alasan-list label:has(input:checked),
+#modal-sanggahan-absensi #spk-sesi-list label:has(input:checked),
+#modal-spk #sa-sessions-list label:has(input:checked),
+#modal-spk #sa-alasan-list label:has(input:checked),
+#modal-spk #spk-sesi-list label:has(input:checked) { border-color:var(--color-primary);background:#FFF8EB;font-weight:600; }
+#modal-surat-tugas input[type=checkbox],
+#modal-surat-tugas input[type=radio],
+#modal-sanggahan-absensi input[type=checkbox],
+#modal-sanggahan-absensi input[type=radio],
+#modal-spk input[type=checkbox],
+#modal-spk input[type=radio] { accent-color:var(--color-primary);width:16px;height:16px;flex-shrink:0; }
+#modal-surat-tugas div:has(> button[onclick$="submit()"]),
+#modal-sanggahan-absensi div:has(> button[onclick$="submit()"]),
+#modal-spk div:has(> button[onclick$="submit()"]) { position:sticky;bottom:0;z-index:2;display:flex !important;flex-direction:row !important;gap:10px;background:#fff;padding:10px 0; }
+#modal-surat-tugas div:has(> button[onclick$="submit()"]) > button,
+#modal-sanggahan-absensi div:has(> button[onclick$="submit()"]) > button,
+#modal-spk div:has(> button[onclick$="submit()"]) > button { flex:1;width:auto !important;min-height:42px;border-radius:12px !important;font-weight:600;justify-content:center; }
+@keyframes absModalIn { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) {
+#modal-surat-tugas .modal-container,
+#modal-sanggahan-absensi .modal-container,
+#modal-spk .modal-container { animation:none !important; }
+}
