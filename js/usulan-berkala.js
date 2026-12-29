@@ -6,6 +6,16 @@
     const tampil = id => { const el = document.getElementById(id); return el && el.offsetParent !== null ? el : null; };
     const ambil = () => api.request('getUsulanBerkala', { ...api._pbAuth() });
     const sudah = {};
+    // Spinner + progress bar berjalan (durasi server tidak diketahui, jadi tanpa persentase).
+    const loading = teks => `<div role="status" style="text-align:center;padding:1rem 0;font-size:.85rem;color:var(--text-muted);">
+        <i class="fas fa-circle-notch fa-spin" style="font-size:1.5rem;color:var(--color-primary);"></i>
+        <div style="margin:.5rem 0;">${teks}</div>
+        <div style="height:6px;max-width:320px;margin:auto;border-radius:99px;background:rgba(245,158,11,.18);overflow:hidden;">
+            <div class="ub-bar" style="width:40%;height:100%;border-radius:99px;background:var(--color-primary);"></div>
+        </div></div>`;
+    const gaya = document.createElement('style');
+    gaya.textContent = '.ub-bar{animation:ubJalan 1.1s ease-in-out infinite}@keyframes ubJalan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}';
+    document.head.appendChild(gaya);
 
     async function popup(user) {
         const res = await ambil();
@@ -35,7 +45,7 @@
         const kartu = document.createElement('div');
         kartu.id = 'ub-stat';
         kartu.style.cssText = 'background:var(--card-bg,#fff);border-radius:16px;padding:1rem;margin-top:1rem;box-shadow:0 4px 16px rgba(15,23,42,.08);grid-column:1/-1;';
-        kartu.innerHTML = 'Memuat usulan KGB &amp; Pangkat…';
+        kartu.innerHTML = loading('Memuat usulan KGB &amp; Pangkat…');
         (anchor.parentElement || anchor).after(kartu);
         const res = await ambil();
         if (!res.success) { kartu.textContent = res.error || 'Gagal memuat usulan KGB & Pangkat'; return; }
@@ -50,7 +60,7 @@
         const kartu = document.createElement('div');
         kartu.id = 'ub-set';
         kartu.style.cssText = 'background:var(--card-bg,#fff);border-radius:16px;padding:1rem;margin-top:1rem;';
-        kartu.innerHTML = 'Memuat daftar karyawan…';
+        kartu.innerHTML = loading('Memuat daftar karyawan…');
         wadah.appendChild(kartu);
         const res = await ambil();
         if (!res.success || !res.manual) { kartu.textContent = res.error || 'Khusus Admin'; return; }
@@ -69,7 +79,21 @@
         });
         kartu.querySelector('button').addEventListener('click', async () => {
             const pilih = j => Array.from(kartu.querySelectorAll(`input[data-j="${j}"]:checked`)).map(i => i.value);
-            const r = await api.request('saveUsulanBerkala', { kgb: pilih('kgb'), pangkat: pilih('pangkat'), ...api._pbAuth() });
+            const tombol = kartu.querySelector('button');
+            tombol.disabled = true;
+            tombol.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menyimpan…';
+            const proses = document.createElement('div');
+            proses.innerHTML = loading('Menyimpan usulan…');
+            tombol.before(proses);
+            let r;
+            try {
+                r = await api.request('saveUsulanBerkala', { kgb: pilih('kgb'), pangkat: pilih('pangkat'), ...api._pbAuth() });
+            } catch (e) {
+                r = { success: false, error: 'Gagal menyimpan, periksa koneksi' };
+            }
+            proses.remove();
+            tombol.disabled = false;
+            tombol.textContent = 'Simpan Usulan';
             if (window.toast) r.success ? toast.success('Usulan disimpan') : toast.error(r.error || 'Gagal menyimpan');
             const s = document.getElementById('ub-stat');
             if (s && r.success) s.remove();
