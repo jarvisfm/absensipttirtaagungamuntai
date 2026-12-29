@@ -16,7 +16,7 @@
         o.innerHTML = `<div class="modal-container" style="max-width:360px;width:92%;padding:1.5rem;text-align:center;border-radius:16px;">
             <div style="width:56px;height:56px;border-radius:50%;background:#FFF4E0;color:#D97706;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;font-size:1.4rem;"><i class="fas fa-arrow-trend-up"></i></div>
             <h3 style="font-size:1.05rem;margin-bottom:.5rem;">Waktunya Mengusulkan</h3>
-            ${res.data.map(d => `<p style="font-size:.85rem;margin:.35rem 0;"><b>${NAMA[d.jenis]}</b>${d.jatuhTempo ? '<br>Jatuh tempo: ' + tgl(d.jatuhTempo) : ''}</p>`).join('')}
+            ${res.data.map(d => `<p style="font-size:.85rem;margin:.35rem 0;"><b>${NAMA[d.jenis]}</b><br>Jatuh tempo: ${tgl(d.jatuhTempo)}</p>`).join('')}
             <p style="font-size:.8rem;color:var(--text-muted);">Silakan ajukan atau unggah berkas Anda.</p>
             <div style="display:flex;gap:8px;margin-top:1rem;">
                 <button type="button" data-a="nanti" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--border-color);background:none;cursor:pointer;">Nanti Saja</button>
@@ -42,7 +42,7 @@
         kartu.innerHTML = `<h3 style="font-size:.95rem;margin-bottom:.6rem;">Usulan KGB &amp; Pangkat (${res.data.length})</h3>
             <div style="overflow:auto;max-height:320px;"><table style="width:100%;font-size:.8rem;text-align:left;border-collapse:collapse;">
             <tr><th>NIK</th><th>Nama</th><th>Usulan</th><th>TMT Terakhir</th><th>Jatuh Tempo</th></tr>
-            ${res.data.map(d => `<tr style="border-top:1px solid var(--border-color);"><td style="padding:.45rem 0;">${esc(d.nik)}</td><td>${esc(d.nama)}</td><td>${d.jenis === 'kgb' ? 'KGB' : 'Pangkat'}${d.manual ? ' (manual)' : ''}</td><td>${tgl(d.tmtTerakhir)}</td><td>${tgl(d.jatuhTempo)}</td></tr>`).join('') || '<tr><td colspan="5">Belum ada yang perlu mengusulkan.</td></tr>'}
+            ${res.data.map(d => `<tr style="border-top:1px solid var(--border-color);"><td style="padding:.45rem 0;">${esc(d.nik)}</td><td>${esc(d.nama)}</td><td>${d.jenis === 'kgb' ? 'KGB' : 'Pangkat'}</td><td>${tgl(d.tmtTerakhir)}</td><td>${tgl(d.jatuhTempo)}</td></tr>`).join('') || '<tr><td colspan="5">Belum ada yang perlu mengusulkan.</td></tr>'}
             </table></div>`;
     }
 
