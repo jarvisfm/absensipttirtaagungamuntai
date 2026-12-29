@@ -1123,11 +1123,12 @@ else quickActions.init();
         '#page-dashboard .dashboard-grid > .dashboard-card',
         '#page-absensi .absensi-grid > *',
         '#page-absensi .history-card',
+        '#page-absensi #attendance-history > tr', // tiap baris riwayat muncul saat di-scroll
         '#pf-view-content > .pf-menu-head',
         '#pf-view-content > .pf-menu-group'
     ].join(', ');
     // Kontainer yang isinya bisa dirender ulang oleh skrip lain.
-    const KONTAINER = ['#page-dashboard .dashboard-grid', '#page-absensi .absensi-grid', '#pf-view-content'];
+    const KONTAINER = ['#page-dashboard .dashboard-grid', '#page-absensi .absensi-grid', '#page-absensi #attendance-history', '#pf-view-content'];
     const io = new IntersectionObserver((entries) => {
         const masuk = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
         masuk.forEach((e, i) => {
@@ -1140,7 +1141,7 @@ else quickActions.init();
                 setTimeout(() => { el.style.transitionDelay = ''; }, 900 + i * 90);
             });
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px -6% 0px' }); // 0: kartu yang lebih tinggi dari layar tetap terdeteksi
     const pasang = () => {
         document.querySelectorAll(SELECTOR).forEach(el => {
             if (el.dataset.taaRevealed) return;
