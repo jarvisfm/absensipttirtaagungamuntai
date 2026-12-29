@@ -1968,7 +1968,9 @@ const absensi = {
 
     // Ambil sesi hari ini dari accessInfo
     _getSessions() {
-        return (this.accessInfo && this.accessInfo.sessions) ? this.accessInfo.sessions : [];
+        const sessions = (this.accessInfo && this.accessInfo.sessions) ? this.accessInfo.sessions : [];
+        // [2026-12-29] Pulang tanpa "Mulai Bisa Absen" memakai jam Pulang, supaya tombolnya tidak menyala begitu Masuk.
+        return sessions.map(s => (s.field === 'clockOut' && !s.opensAt) ? { ...s, opensAt: s.time } : s);
     },
 
     // Cek apakah shift hari ini punya sesi istirahat
@@ -2146,9 +2148,7 @@ const absensi = {
         const pulang = sessions.find(s => s.field === 'clockOut');
         if (!masuk || !masuk.opensAt || !pulang || !pulang.time) return null;
 
-        const masukOpenMin = this._toMinutes(masuk.opensAt);
-        const pulangMin    = this._toMinutes(pulang.time);
-        if (!(pulangMin < masukOpenMin)) return null; // bukan shift lintas tengah malam
+        // [2026-12-29] Berlaku untuk semua shift: Istirahat & Kembali harus terisi atau sudah lewat sebelum Pulang.
 
         const d = this.attendanceData || {};
         const pending = sessions.find(s =>
