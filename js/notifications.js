@@ -173,6 +173,8 @@ const notifications = {
             // Permintaan Barang: perlu persetujuan (approver) + hasil persetujuan/penolakan (pemohon).
             // Admin murni hanya merekap, jadi tidak dapat notifikasi ini.
             if (!(auth.isAdmin && auth.isAdmin())) await this._loadPermintaanBarangNotifications();
+            // Slip gaji yang sudah dikirim Admin (30 hari terakhir).
+            if (!(auth.isAdmin && auth.isAdmin())) await this._loadSlipGajiNotifications();
             // Disposisi Telaahan Staf: giliran pejabat (approver) + hasil disposisi (pembuat telaahan).
             if (!(auth.isAdmin && auth.isAdmin())) await this._loadTelaahStafNotifications();
         } catch (e) {
@@ -288,6 +290,29 @@ const notifications = {
             link: approvalLink
         }));
 
+        this._sortByTime();
+    },
+
+    async _loadSlipGajiNotifications() {
+        const kosong = () => ({ success: false });
+        const hasil = await Promise.all([
+            api.getSlipGajiSaya().catch(kosong),
+            api.getSlipOutsourcingSaya().catch(kosong)
+        ]);
+        const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const batas = Date.now() - 30 * 86400000;
+        hasil.forEach(res => (res.success ? res.data || [] : []).forEach(s => {
+            const sentAt = Number(s.sentAt) || 0;
+            if (sentAt < batas) return;
+            this.items.push({
+                icon: 'fa-money-check-alt',
+                color: '#10B981',
+                title: 'Slip gaji sudah tersedia',
+                desc: `${BULAN[Number(s.bulan) - 1] || ''} ${s.tahun || String(s.periode || '').substring(0, 4)}`,
+                time: new Date(sentAt).toISOString(),
+                link: 'slip-gaji'
+            });
+        }));
         this._sortByTime();
     },
 
