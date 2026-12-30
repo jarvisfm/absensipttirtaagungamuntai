@@ -14,7 +14,7 @@ const karyawanManager = {
     riwayatMutasiKaryawan: [],
 
     async init() {
-        if (!auth.isAdmin()) {
+        if (!auth.isAdmin() && !auth.hasSharedMenu('karyawan')) {
             router.navigate('admin-dashboard');
             return;
         }
