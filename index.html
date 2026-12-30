@@ -402,6 +402,12 @@
                                 <span>Dashboard Admin</span>
                             </a>
                         </li>
+                        <li class="nav-item hidden" id="nav-shared-karyawan" data-shared-menu="karyawan" data-page="karyawan">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-id-card"></i>
+                                <span>Data Karyawan</span>
+                            </a>
+                        </li>
                         <li class="nav-item hidden" id="nav-shared-attendance-reports" data-shared-menu="attendance-reports" data-page="attendance-reports">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-clipboard-list"></i>
@@ -418,6 +424,12 @@
                             <a href="#" class="nav-link">
                                 <i class="fas fa-suitcase"></i>
                                 <span>Approval Surat Tugas</span>
+                            </a>
+                        </li>
+                        <li class="nav-item hidden" id="nav-shared-out-of-radius-reports" data-shared-menu="out-of-radius-reports" data-page="out-of-radius-reports">
+                            <a href="#" class="nav-link">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <span>Out of Radius</span>
                             </a>
                         </li>
                         <li class="nav-item hidden" id="nav-shared-shift-schedule" data-shared-menu="shift-schedule" data-page="shift-schedule">
@@ -2472,9 +2484,11 @@
                     <label>Bagikan Menu Admin ke Karyawan Ini <small>(centang boleh lebih dari 1 menu)</small></label>
                     <div id="p-sharedAdminMenus" class="op-schedule-unit-checklist" style="max-height:none;">
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="admin-dashboard"> <i class="fas fa-chart-pie" style="width:18px;text-align:center;color:var(--text-muted);"></i> Dashboard Admin</label>
+                        <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="karyawan"> <i class="fas fa-id-card" style="width:18px;text-align:center;"></i> Data Karyawan</label>
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="attendance-reports"> <i class="fas fa-clipboard-list" style="width:18px;text-align:center;color:var(--text-muted);"></i> Rekap Absensi</label>
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="leave-reports"> <i class="fas fa-umbrella-beach" style="width:18px;text-align:center;color:var(--text-muted);"></i> Rekap Cuti &amp; Izin</label>
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="surat-tugas-approval"> <i class="fas fa-suitcase" style="width:18px;text-align:center;color:var(--text-muted);"></i> Approval Surat Tugas</label>
+                        <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="out-of-radius-reports"> <i class="fas fa-map-marker-alt" style="width:18px;text-align:center;"></i> Out of Radius</label>
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="shift-schedule"> <i class="fas fa-calendar-alt" style="width:18px;text-align:center;color:var(--text-muted);"></i> Jadwal Shift</label>
                         <label class="op-schedule-unit-item"><input type="checkbox" class="shared-admin-menu-checkbox" value="jadwal-jaga-operator"> <i class="fas fa-user-clock" style="width:18px;text-align:center;color:var(--text-muted);"></i> Jadwal Jaga Operator</label>
                     </div>
