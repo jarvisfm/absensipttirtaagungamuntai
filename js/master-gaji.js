@@ -53,7 +53,7 @@ const masterGaji = {
     tabel(cetak) {
         const rp = tukin.rp, esc = tukin.esc;
         const inp = (k, f) => cetak ? rp(f === 'pensiun' ? this.hitung(k).pensiun : k.isian[f])
-            : `<input type="number" data-id="${k.id}" data-f="${f}" value="${k.isian[f] === null ? '' : k.isian[f]}" ${f === 'pensiun' ? `placeholder="${Math.round(this.hitung(k).auto)}"` : ''}>`;
+            : `<input type="text" inputmode="decimal" data-id="${k.id}" data-f="${f}" value="${tukin.isi(k.isian[f])}" ${f === 'pensiun' ? `placeholder="${rp(this.hitung(k).auto)}"` : ''}>`;
         const sel = (k, f) => `<td class="n" ${cetak ? '' : `data-c="${k.id}-${f}"`}>${rp(this.hitung(k)[f])}</td>`;
         const total = f => this.daftar().reduce((n, k) => n + (this.hitung(k)[f] ?? k.isian[f]), 0);
         const kol = ['lama', 'kinerja', 'jabatanT', 'perumahan', 'air'];
@@ -99,7 +99,7 @@ const masterGaji = {
             #gaji-root .tkscroll{max-height:65vh}
             .mg{font-size:.72rem}.mg th{white-space:normal;vertical-align:bottom;padding:8px 4px;letter-spacing:0}.mg td{padding:6px 4px}
             .mg td.n,.mg tfoot th.n{text-align:right;white-space:nowrap}
-            #gaji-root .mg input{width:100%;min-width:74px;padding:6px 5px;border-radius:8px;-moz-appearance:textfield;appearance:textfield}
+            #gaji-root .mg input{width:100%;min-width:100px;text-align:right;padding:6px 5px;border-radius:8px;-moz-appearance:textfield;appearance:textfield}
             .mg input::-webkit-inner-spin-button{display:none}
             .mg td.nm{min-width:150px;max-width:210px}
             .mg td:nth-child(2),.mg thead th:nth-child(2){position:sticky;left:0;background:var(--card-bg,#fff);z-index:1}
@@ -121,13 +121,14 @@ const masterGaji = {
             const { id, f } = e.target.dataset;
             if (!f) return;
             const k = this.data.find(x => x.id === id);
-            k.isian[f] = f === 'pensiun' && e.target.value === '' ? null : Number(e.target.value) || 0;
+            k.isian[f] = f === 'pensiun' && e.target.value === '' ? null : tukin.angka(e.target.value);
             const h = this.hitung(k);
             ['baru', 'keluarga', 'jumlah'].forEach(c => { root.querySelector(`[data-c="${id}-${c}"]`).textContent = tukin.rp(h[c]); });
             const p = root.querySelector(`[data-id="${id}"][data-f="pensiun"]`);
-            p.placeholder = Math.round(h.auto);
+            p.placeholder = tukin.rp(h.auto);
             root.querySelectorAll('[data-s]').forEach(th => { th.textContent = tukin.rp(this.daftar().reduce((n, x) => n + (this.hitung(x)[th.dataset.s] ?? x.isian[th.dataset.s]), 0)); });
         };
+        root.onfocusout = e => { if (e.target.dataset.f && e.target.value !== '') e.target.value = tukin.rp(tukin.angka(e.target.value)); };
         root.onclick = async e => {
             const b = e.target.closest('button[data-a]');
             if (!b) return;
