@@ -23,26 +23,37 @@ const tukin = {
         this.muat();
     },
 
-    // Potongan absensi otomatis, memakai tarif & aturan "Estimasi Potongan" (session-status.js).
+    // Kolom Absen = angka "Estimasi Potongan" di Rekap Absensi. Dihitung dengan fungsi Rekap itu sendiri,
+    // pada salinan terpisah supaya filter & data halaman Rekap tidak berubah.
     async potonganOtomatis() {
-        const [th, bl] = this.periode.split('-').map(Number);
-        const dari = this.periode + '-01', sampai = this.periode + '-' + new Date(th, bl, 0).getDate();
-        const [att, izin, set] = await Promise.all([api.getAttendanceReports(dari, sampai), api.getAllIzin(), api.getSettings()]);
-        if (!att.success || !izin.success) throw new Error('Gagal memuat absensi/izin');
-        const cfg = await getShiftTypesConfigFull(set);
-        const cek = d => String(d).startsWith(this.periode);
-        this.data.forEach(k => {
-            let rows = att.data.filter(r => String(r.userId) === k.id && cek(r.date));
-            rows = PotonganAbsensi.tandaiTerlewat(PotonganAbsensi.tandaiPulangTRD(rows), cfg);
-            const hit = PotonganAbsensi.sesuaikanTRD(k, {
-                terlambat: hitungTerlambatSesi(cfg, rows, false) || 0,
-                tidakHadir: rows.reduce((n, r) => n + ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].filter(f => r[f] === 'Tidak Hadir').length, 0),
-                keluarKantor: PotonganAbsensi.sesiKeluarKantor(rows, cek),
-                izinLebih: PotonganAbsensi.izinLebih(izin.data, k.id, k.kuotaIzin, cek)
-            }, rows, cek, cfg);
-            const t = PotonganAbsensi.TARIF[PotonganAbsensi.kategori(k)];
-            const kali = (PotonganAbsensi.POTONGAN_HITUNG_TERLAMBAT ? hit.terlambat || 0 : 0) + (hit.tidakHadir || 0) + (hit.keluarKantor || 0);
-            k.auto = t ? kali * t.kali + (hit.izinLebih || 0) * t.hari : 0;
+        const r = Object.create(adminReports);
+        r.filters = { ...adminReports.filters, attendance: { month: this.periode, name: '', bagian: '', jadwal: '', unitWilayah: '', dateFrom: '', dateTo: '' } };
+        r._attendanceMonthDefaulted = true;
+        r._jadwalWajibKey = '';
+        r._jadwalWajib = null;
+        r.renderAttendanceReports = () => {};
+        await r.loadData();
+        await r._muatJadwalWajib();
+        r.kuotaServer = {};
+        this.data.forEach(k => { r.kuotaServer[k.id] = { izin: { kuota: k.kuotaIzin } }; });
+        const month = this.periode, idx = r._attendanceIndex(), kotak = document.createElement('div');
+        (r.rawEmployees || []).forEach(emp => {
+            const k = this.data.find(x => x.id === String(emp.id));
+            if (!k) return;
+            let rows = [...(idx.get(String(emp.id)) || [])];
+            rows = PotonganAbsensi.tandaiTerlewat(PotonganAbsensi.tandaiPulangTRD(rows), r.shiftTypesConfigFull);
+            rows = r._applyAttendanceDateFilters(rows, month, '', '');
+            const telat = hitungTerlambatSesi(r.shiftTypesConfigFull, rows, false)
+                ?? (rows.filter(x => ['terlambat', 'late'].includes(String(x.status || '').toLowerCase())).length + countBreakSessionsVeryLate(r.shiftTypesConfigFull, rows));
+            let alpa = 0;
+            rows.forEach(x => ['clockIn', 'breakStart', 'breakEnd', 'clockOut'].forEach(f => { if (x[f] === 'Tidak Hadir') alpa++; }));
+            rows = [...rows, ...r._buildPendingIzinRowsForEmployee(emp.id, month)];
+            const kosong = r._buildTidakHadirRowsForEmployee(emp, rows, month, '', '');
+            alpa += kosong.filter(x => !x._belumAbsen).length;
+            rows = [...rows, ...kosong, ...r._buildTanggalMerahRowsForEmployee(emp, rows, month, '', '')];
+            kotak.innerHTML = r._potonganBadgeHtml(emp, month, '', '', telat, alpa, rows);
+            const m = kotak.textContent.match(/Rp\s*([\d.]+)/);
+            k.auto = m ? Number(m[1].replace(/\./g, '')) : 0;
         });
     },
 
@@ -71,16 +82,51 @@ const tukin = {
         return ((n < 0 ? 'minus ' : '') + (t(Math.abs(Math.round(n))) || 'nol') + ' rupiah').replace(/\s+/g, ' ').toUpperCase();
     },
 
-    tabel(cetak) {
-        const list = this.daftar();
-        const isi = (k, f) => cetak ? this.rp(f === 'absen' && k.absen === null ? k.auto : k[f])
-            : `<input type="number" min="0" data-id="${k.id}" data-f="${f}" value="${k[f] === null ? '' : k[f]}" ${f === 'absen' ? `placeholder="${k.auto}" title="Kosongkan untuk otomatis"` : ''} style="width:105px;text-align:right;padding:4px;">`;
+    // Tabel cetak (dengan kolom tanda tangan).
+    tabel() {
+        const v = k => k.absen === null ? k.auto : k.absen;
         return `<table class="tk"><thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>NIK</th><th>Wilayah</th><th>Banyaknya</th><th>Absen</th><th>Potongan Lainnya</th><th>Diterima</th><th style="min-width:150px">Tanda Tangan</th></tr></thead><tbody>
-        ${list.map((k, i) => `<tr><td>${i + 1}</td><td>${this.esc(k.nama)}</td><td>${this.esc(k.jabatan)}</td><td>${this.esc(k.nik || '-')}</td><td>${this.esc(k.unitWilayah)}</td>
-            <td class="n">${isi(k, 'banyaknya')}</td><td class="n">${isi(k, 'absen')}</td><td class="n">${isi(k, 'potongan')}</td><td class="n" data-t="${k.id}"><b>Rp ${this.rp(this.nilai(k))}</b></td>
-            <td style="padding-left:${i % 2 ? 80 : 8}px">${i + 1} ..............</td></tr>`).join('') || '<tr><td colspan="10">Belum ada karyawan di kategori ini.</td></tr>'}
-        </tbody><tbody id="${cetak ? '' : 'tk-jumlah'}">${this.jumlah()}</tbody></table>`;
+        ${this.daftar().map((k, i) => `<tr><td>${i + 1}</td><td>${this.esc(k.nama)}</td><td>${this.esc(k.jabatan)}</td><td>${this.esc(k.nik || '-')}</td><td>${this.esc(k.unitWilayah)}</td><td class="n">${this.rp(k.banyaknya)}</td><td class="n">${this.rp(v(k))}</td><td class="n">${this.rp(k.potongan)}</td><td class="n"><b>Rp ${this.rp(this.nilai(k))}</b></td><td style="padding-left:${i % 2 ? 80 : 8}px">${i + 1} ..............</td></tr>`).join('')}
+        </tbody><tbody>${this.jumlah()}</tbody></table>`;
     },
+
+    ringkasan() {
+        const l = this.daftar(), sum = f => l.reduce((n, k) => n + f(k), 0), total = sum(k => this.nilai(k));
+        return [['fa-users', 'Karyawan', l.length], ['fa-wallet', 'Total Banyaknya', 'Rp ' + this.rp(sum(k => k.banyaknya))],
+            ['fa-minus-circle', 'Total Potongan', 'Rp ' + this.rp(sum(k => k.banyaknya) - total)], ['fa-hand-holding-usd', 'Total Diterima', 'Rp ' + this.rp(total)]]
+            .map(([ic, t, v]) => `<div class="tkc"><i class="fas ${ic}"></i><div><small>${t}</small><b>${v}</b></div></div>`).join('')
+            + `<p class="tkb">Terbilang: ${this.terbilang(total)}</p>`;
+    },
+
+    layar() {
+        const inp = (k, f) => `<input type="number" min="0" data-id="${k.id}" data-f="${f}" value="${k[f] === null ? '' : k[f]}" ${f === 'absen' ? `placeholder="${k.auto}" title="Otomatis dari estimasi potongan. Isi untuk mengubah, kosongkan untuk kembali otomatis."` : ''}>`;
+        return `<table class="tkm"><thead><tr><th>No</th><th>Karyawan</th><th>Wilayah</th><th>Banyaknya</th><th>Absen</th><th>Potongan Lainnya</th><th>Diterima</th></tr></thead><tbody>
+        ${this.daftar().map((k, i) => `<tr data-cari="${this.esc((k.nama + ' ' + k.jabatan + ' ' + k.nik).toLowerCase())}"><td>${i + 1}</td>
+            <td><b>${this.esc(k.nama)}</b><small>${this.esc(k.jabatan || '-')} · NIK ${this.esc(k.nik || '-')}</small></td><td>${this.esc(k.unitWilayah || '-')}</td>
+            <td>${inp(k, 'banyaknya')}</td><td>${inp(k, 'absen')}</td><td>${inp(k, 'potongan')}</td><td class="tkt" data-t="${k.id}">Rp ${this.rp(this.nilai(k))}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;padding:2rem;">Belum ada karyawan di kategori ini.</td></tr>'}
+        </tbody></table>`;
+    },
+
+    gayaLayar: `.tkw{background:var(--card-bg,#fff);border-radius:16px;padding:16px;box-shadow:0 4px 20px rgba(15,23,42,.06)}
+        .tkbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+        .tkw input{border:1px solid var(--border-color);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card-bg,#fff);color:inherit}
+        .tkw input:focus{outline:none;border-color:var(--color-primary);box-shadow:0 0 0 3px rgba(245,158,11,.18)}
+        .tktab{display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(148,163,184,.14)}
+        .tktab button,.tkbtn{border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:transparent;color:inherit;font:inherit}
+        .tktab button.on,.tkbtn.on{background:var(--color-primary);color:#fff;font-weight:600}
+        .tkbtn{border:1px solid var(--border-color)}
+        .tksum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+        .tkc{display:flex;gap:12px;align-items:center;border:1px solid var(--border-color);border-radius:14px;padding:12px}
+        .tkc i{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(245,158,11,.14);color:#D97706}
+        .tkc small,.tkm small{display:block;color:var(--text-muted);font-size:.72rem}
+        .tkb{grid-column:1/-1;margin:0;font-size:.72rem;font-style:italic;color:var(--text-muted)}
+        .tkscroll{overflow:auto;max-height:60vh;border:1px solid var(--border-color);border-radius:14px}
+        .tkm{width:100%;border-collapse:collapse;font-size:.82rem}
+        .tkm th{position:sticky;top:0;background:var(--card-bg,#fff);text-align:left;font-size:.68rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);padding:11px 10px;border-bottom:1px solid var(--border-color);white-space:nowrap}
+        .tkm td{padding:9px 10px;border-bottom:1px solid var(--border-color)}
+        .tkm tbody tr:hover{background:rgba(245,158,11,.07)}
+        .tkm input{width:112px;text-align:right}
+        .tkt{font-weight:700;white-space:nowrap;text-align:right}`,
 
     jumlah() {
         const l = this.daftar(), sum = f => l.reduce((n, k) => n + f(k), 0), total = sum(k => this.nilai(k));
@@ -105,39 +151,45 @@ const tukin = {
 
     render(galat) {
         const root = document.getElementById('tukin-root');
-        const btn = (a, t, aktif) => `<button type="button" data-a="${a}" style="padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--border-color);${aktif ? 'background:var(--color-primary);color:#fff;font-weight:600;' : 'background:var(--card-bg,#fff);'}">${t}</button>`;
-        root.innerHTML = `<style>${this.css}</style><div style="background:var(--card-bg,#fff);border-radius:16px;padding:1rem;">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-                <input type="month" value="${this.periode}" style="padding:7px;">
-                ${this.KATEGORI.map(c => btn(c, c, c === this.kat)).join('')}
-                <span style="flex:1"></span>${btn('auto', 'Absen Otomatis')}${btn('cetak', '<i class="fas fa-print"></i> Cetak')}${btn('simpan', 'Simpan', true)}
+        root.innerHTML = `<style>${this.gayaLayar}${this.css}</style><div class="tkw">
+            <div class="tkbar">
+                <div class="tktab">${this.KATEGORI.map(c => `<button type="button" data-a="${c}" class="${c === this.kat ? 'on' : ''}">${c}</button>`).join('')}</div>
+                <input type="month" value="${this.periode}">
+                <input type="search" placeholder="Cari nama, jabatan, NIK…" style="flex:1;min-width:180px;">
+                <button type="button" class="tkbtn" data-a="cetak"><i class="fas fa-print"></i> Cetak</button>
+                <button type="button" class="tkbtn on" data-a="simpan"><i class="fas fa-save"></i> Simpan</button>
             </div>${galat ? `<p style="color:#b91c1c;">${galat}</p>` : ''}
-            ${this.judul()}<div style="overflow:auto;">${this.tabel(false)}</div>${this.ttd()}</div>`;
+            <div class="tksum">${this.ringkasan()}</div>
+            <div class="tkscroll">${this.layar()}</div>${this.ttd()}</div>`;
         root.querySelector('input[type=month]').onchange = e => { if (e.target.value) { this.periode = e.target.value; this.muat(); } };
         root.oninput = e => {
+            if (e.target.type === 'search') {
+                const q = e.target.value.toLowerCase();
+                root.querySelectorAll('[data-cari]').forEach(tr => { tr.style.display = tr.dataset.cari.includes(q) ? '' : 'none'; });
+                return;
+            }
             const { id, f } = e.target.dataset;
             if (!f) return;
             const k = this.data.find(x => x.id === id);
             k[f] = f === 'absen' && e.target.value === '' ? null : Number(e.target.value) || 0;
-            root.querySelector(`[data-t="${id}"]`).innerHTML = `<b>Rp ${this.rp(this.nilai(k))}</b>`;
-            root.querySelector('#tk-jumlah').innerHTML = this.jumlah();
+            root.querySelector(`[data-t="${id}"]`).textContent = 'Rp ' + this.rp(this.nilai(k));
+            root.querySelector('.tksum').innerHTML = this.ringkasan();
         };
         root.onclick = async e => {
             const b = e.target.closest('button[data-a]');
             if (!b) return;
             const a = b.dataset.a;
             if (this.KATEGORI.includes(a)) { this.kat = a; this.render(); }
-            else if (a === 'auto') { this.daftar().forEach(k => { k.absen = null; }); this.render(); }
             else if (a === 'cetak') {
                 const w = window.open('', '_blank');
                 if (!w) return toast.error('Izinkan pop-up untuk mencetak');
-                w.document.write(`<html><head><title>Tukin ${this.periode}</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial}${this.css}</style></head><body>${this.judul()}${this.tabel(true)}${this.ttd()}</body></html>`);
+                w.document.write(`<html><head><title>Tukin ${this.periode}</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial}${this.css}</style></head><body>${this.judul()}${this.tabel()}${this.ttd()}</body></html>`);
                 w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
             } else {
                 b.disabled = true; b.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menyimpan…';
                 const res = await api.request('saveTukin', { periode: this.periode, rows: this.daftar().map(k => ({ id: k.id, banyaknya: k.banyaknya, absen: k.absen, potongan: k.potongan })), ...api._slipAuth() });
                 res.success ? toast.success('Tukin disimpan') : toast.error(res.error || 'Gagal menyimpan');
-                b.disabled = false; b.textContent = 'Simpan';
+                b.disabled = false; b.innerHTML = '<i class="fas fa-save"></i> Simpan';
             }
         };
     }
