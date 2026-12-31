@@ -1579,14 +1579,15 @@ const karyawanManager = {
                 } catch (e) {
                     toast.error('Terjadi kesalahan');
                 }
-            }
+            },
+            true // tampilkan loading di tombol Hapus sampai proses selesai
         );
     },
 
     // Modal konfirmasi hapus bergaya sama dengan modal lain di aplikasi ini
     // (menggantikan confirm() bawaan browser yang tampilannya polos/kaku).
     // Dipakai lewat: this._confirmDelete(judul, pesan, async () => { ...aksi hapus... })
-    _confirmDelete(title, message, onConfirm) {
+    _confirmDelete(title, message, onConfirm, denganLoading) {
         document.getElementById('modal-confirm-danger-title').textContent = title;
         document.getElementById('modal-confirm-danger-message').textContent = message;
 
@@ -1603,10 +1604,24 @@ const karyawanManager = {
         // sekali. Reset eksplisit di sini supaya selalu aktif tiap dibuka.
         newBtn.disabled = false;
         btn.parentNode.replaceChild(newBtn, btn);
+        newBtn.innerHTML = '<i class="fas fa-trash-alt"></i> Hapus'; // pulihkan bila sebelumnya berisi spinner
+        const batal = newBtn.previousElementSibling;
+        if (batal) batal.disabled = false;
         newBtn.addEventListener('click', async () => {
             newBtn.disabled = true;
-            this._closeConfirmDangerModal();
-            await onConfirm();
+            if (!denganLoading) {
+                this._closeConfirmDangerModal();
+                await onConfirm();
+                return;
+            }
+            // Dialog tetap terbuka dengan spinner; Batal dikunci karena penghapusan sudah berjalan.
+            newBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Menghapus…';
+            if (batal) batal.disabled = true;
+            try {
+                await onConfirm();
+            } finally {
+                this._closeConfirmDangerModal();
+            }
         });
 
         document.getElementById('modal-confirm-danger').style.display = 'flex';
