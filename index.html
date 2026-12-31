@@ -548,12 +548,9 @@
                                 <span>Mutasi</span>
                             </a>
                         </li>
-                                <li class="nav-item" data-page="tukin">
-                                    <a href="#" class="nav-link">
-                                        <i class="fas fa-hand-holding-usd"></i>
-                                        <span>Tukin</span>
-                                    </a>
-                                </li>
+                                <li class="mg-head" style="list-style:none;"><a href="#" class="nav-link" onclick="event.preventDefault();event.stopPropagation();document.querySelectorAll('.mg-sub').forEach(function(e){e.style.display=e.style.display==='none'?'':'none';});"><i class="fas fa-money-check-alt"></i><span>Master Gaji ▾</span></a></li>
+                                <li class="nav-item mg-sub" data-page="tukin" style="padding-left:14px;"><a href="#" class="nav-link"><i class="fas fa-hand-holding-usd"></i><span>Tukin</span></a></li>
+                                <li class="nav-item mg-sub" data-page="master-gaji" style="padding-left:14px;"><a href="#" class="nav-link"><i class="fas fa-coins"></i><span>Gaji</span></a></li>
                                 <li class="nav-item" data-page="slip-gaji">
                             <a href="#" class="nav-link">
                                 <i class="fas fa-file-invoice-dollar"></i>
@@ -3677,6 +3674,8 @@
                 </div>
 
                 <!-- Slip Gaji - Admin (import & kirim) dan Karyawan (terima) (js/slip-gaji.js) -->
+                <div class="page" id="page-master-gaji"><div id="gaji-root"></div></div>
+
                 <div class="page" id="page-tukin"><div id="tukin-root"></div></div>
 
                 <div class="page" id="page-slip-gaji">
@@ -4915,6 +4914,7 @@
     <script src="js/auth.js"></script>
     <script src="js/usulan-berkala.js"></script>
     <script src="js/tukin.js"></script>
+    <script src="js/master-gaji.js"></script>
     <script src="js/biometric-icon.js"></script>
     <script src="js/router.js"></script>
     <script src="js/notifications.js"></script>
