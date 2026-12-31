@@ -57,12 +57,13 @@ const masterGaji = {
         const sel = (k, f) => `<td class="n" ${cetak ? '' : `data-c="${k.id}-${f}"`}>${rp(this.hitung(k)[f])}</td>`;
         const total = f => this.daftar().reduce((n, k) => n + (this.hitung(k)[f] ?? k.isian[f]), 0);
         const kol = ['lama', 'kinerja', 'jabatanT', 'perumahan', 'air'];
-        return `<table class="${cetak ? 'tk' : 'tkm'}"><thead><tr><th>No</th><th>Nama</th><th>Wilayah</th><th>NIK</th><th>Gol</th><th>Status</th><th>Masa Kerja</th><th>Gaji Pokok Baru</th>
+        return `<table class="${cetak ? 'tk' : 'tkm mg'}"><thead><tr><th>No</th>${cetak ? '<th>Nama</th><th>Wilayah</th><th>NIK</th><th>Gol</th><th>Status</th><th>Masa Kerja</th>' : '<th>Karyawan</th>'}<th>Gaji Pokok Baru</th>
             ${this.ISIAN.map(i => `<th>${i[1]}</th>`).join('')}<th>Keluarga</th><th>Pensiun</th><th>Jumlah Rp</th><th>Pajak</th></tr></thead><tbody>
-        ${this.daftar().map((k, i) => `<tr data-cari="${esc((k.nama + ' ' + k.jabatan + ' ' + k.nik).toLowerCase())}"><td>${i + 1}</td><td><b>${esc(k.nama)}</b><br><small>${esc(k.jabatan)}</small></td>
-            <td>${esc(k.unitWilayah)}</td><td>${esc(k.nik || '-')}</td><td>${esc(k.golongan || '-')}</td><td>${esc(k.statusPernikahan || '-')}</td><td>${this.masaKerja(k)}</td>
+        ${this.daftar().map((k, i) => `<tr data-cari="${esc((k.nama + ' ' + k.jabatan + ' ' + k.nik).toLowerCase())}"><td>${i + 1}</td>${cetak
+            ? `<td><b>${esc(k.nama)}</b><br><small>${esc(k.jabatan)}</small></td><td>${esc(k.unitWilayah)}</td><td>${esc(k.nik || '-')}</td><td>${esc(k.golongan || '-')}</td><td>${esc(k.statusPernikahan || '-')}</td><td>${this.masaKerja(k)}</td>`
+            : `<td class="nm"><b>${esc(k.nama)}</b><small>${esc(k.jabatan || '-')}</small><small>${esc(k.unitWilayah || '-')} · NIK ${esc(k.nik || '-')}</small><small>Gol ${esc(k.golongan || '-')} · ${esc(k.statusPernikahan || '-')} · MK ${this.masaKerja(k)}</small></td>`}
             ${sel(k, 'baru')}${kol.map(f => `<td class="n">${inp(k, f)}</td>`).join('')}${sel(k, 'keluarga')}<td class="n">${inp(k, 'pensiun')}</td>${sel(k, 'jumlah')}<td class="n">${inp(k, 'pajak')}</td></tr>`).join('')}
-        </tbody><tfoot><tr><th colspan="7">JUMLAH</th>${['baru', ...kol, 'keluarga', 'pensiun', 'jumlah', 'pajak'].map(f => `<th class="n" data-s="${f}">${rp(total(f))}</th>`).join('')}</tr></tfoot></table>`;
+        </tbody><tfoot><tr><th colspan="${cetak ? 7 : 2}">JUMLAH</th>${['baru', ...kol, 'keluarga', 'pensiun', 'jumlah', 'pajak'].map(f => `<th class="n" data-s="${f}">${rp(total(f))}</th>`).join('')}</tr></tfoot></table>`;
     },
 
     judul() { return `<div style="text-align:center;font-weight:700;margin-bottom:8px;">DAFTAR MASTER GAJI ${this.kat.toUpperCase()}<br>PT TIRTA AGUNG AMUNTAI (Perseroda)<br><small>${tukin.bulan.call(this)}</small></div>`; },
@@ -92,7 +93,17 @@ const masterGaji = {
 
     render() {
         const root = document.getElementById('gaji-root');
-        root.innerHTML = `<style>${tukin.gayaLayar}${tukin.css}.tkm input{width:100px}.tkm td{white-space:nowrap}.tkm tfoot th{position:static}</style><div class="tkw">
+        root.innerHTML = `<style>${tukin.gayaLayar}${tukin.css}.tkm tfoot th{position:static}
+            /* Halaman tidak boleh melebar: hanya kotak tabel yang bergeser bila layar sempit. */
+            .main-content:has(#page-master-gaji.active),#page-master-gaji,#gaji-root,#gaji-root .tkw,#gaji-root .tkscroll{min-width:0;max-width:100%}
+            #gaji-root .tkscroll{max-height:65vh}
+            .mg{font-size:.72rem}.mg th{white-space:normal;vertical-align:bottom;padding:8px 4px;letter-spacing:0}.mg td{padding:6px 4px}
+            .mg td.n,.mg tfoot th.n{text-align:right;white-space:nowrap}
+            #gaji-root .mg input{width:100%;min-width:74px;padding:6px 5px;border-radius:8px;-moz-appearance:textfield;appearance:textfield}
+            .mg input::-webkit-inner-spin-button{display:none}
+            .mg td.nm{min-width:150px;max-width:210px}
+            .mg td:nth-child(2),.mg thead th:nth-child(2){position:sticky;left:0;background:var(--card-bg,#fff);z-index:1}
+            .mg thead th{z-index:2}.mg thead th:nth-child(2){z-index:3}</style><div class="tkw">
             <div class="tkbar"><div class="tktab">${tukin.KATEGORI.map(c => `<button type="button" data-a="${c}" class="${c === this.kat ? 'on' : ''}">${c}</button>`).join('')}</div>
                 <input type="month" value="${this.periode}"><input type="search" placeholder="Cari nama, jabatan, NIK…" style="flex:1;min-width:160px;">
                 <label class="tkbtn"><i class="fas fa-file-excel"></i> Impor Excel<input type="file" accept=".xlsx,.xls" hidden></label>
