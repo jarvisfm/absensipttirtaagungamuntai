@@ -8,7 +8,7 @@ const router = {
     routes: ['dashboard', 'absensi', 'face-recognition', 'izin', 'jurnal', 'cuti', 
          'approval-asmen', 'approval-manajer', 'approval-direktur', 'profile',
          'admin-dashboard', 'employees', 'karyawan', 'attendance-reports', 'jurnal-reports', 
-         'leave-reports', 'out-of-radius-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'tukin', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer', 'lembur', 'kontrak'],
+         'leave-reports', 'out-of-radius-reports', 'surat-tugas-approval', 'shift-schedule', 'jadwal-jaga-operator', 'settings', 'dp3', 'mutasi', 'tukin', 'master-gaji', 'slip-gaji', 'permintaan-barang', 'telaah-staf', 'kgb', 'tukar-jadwal', 'jadwal-jaga-manajer', 'lembur', 'kontrak'],
     
     init() {
         // Handle navigation clicks
@@ -97,6 +97,7 @@ const router = {
             dp3: 'DP3',
             mutasi: 'Mutasi',
             'tukin': 'Tukin',
+            'master-gaji': 'Gaji',
             'slip-gaji': 'Slip Gaji',
             'permintaan-barang': 'Permintaan Barang',
             'telaah-staf': 'Telaahan Staf',
@@ -249,6 +250,9 @@ const router = {
                 break;
             case 'mutasi':
                 if (window.initMutasi) window.initMutasi();
+                break;
+            case 'master-gaji':
+                if (window.masterGaji) masterGaji.init();
                 break;
             case 'tukin':
                 if (window.tukin) tukin.init();
