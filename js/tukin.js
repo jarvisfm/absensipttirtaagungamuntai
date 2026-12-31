@@ -4,7 +4,9 @@ const tukin = {
     data: [], kat: 'Karyawan Tetap', periode: '',
 
     esc: v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])),
-    rp: n => Math.round(n || 0).toLocaleString('id-ID'),
+    rp: n => Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    angka: t => Number(String(t).replace(/[^\d,-]/g, '').replace(',', '.')) || 0, // "1.000.000,50" -> 1000000.5
+    isi(n) { return n === null || n === undefined ? '' : this.rp(n); },
     jab: k => String(k.jabatan || '').toLowerCase(),
     peringkat(k) {
         const j = this.jab(k), r = String(k.role).toLowerCase();
@@ -99,7 +101,7 @@ const tukin = {
     },
 
     layar() {
-        const inp = (k, f) => `<input type="number" min="0" data-id="${k.id}" data-f="${f}" value="${k[f] === null ? '' : k[f]}" ${f === 'absen' ? `placeholder="${k.auto}" title="Otomatis dari estimasi potongan. Isi untuk mengubah, kosongkan untuk kembali otomatis."` : ''}>`;
+        const inp = (k, f) => `<input type="text" inputmode="decimal" data-id="${k.id}" data-f="${f}" value="${this.isi(k[f])}" ${f === 'absen' ? `placeholder="${this.rp(k.auto)}" title="Otomatis dari estimasi potongan. Isi untuk mengubah, kosongkan untuk kembali otomatis."` : ''}>`;
         return `<table class="tkm"><thead><tr><th>No</th><th>Karyawan</th><th>Wilayah</th><th>Banyaknya</th><th>Absen</th><th>Potongan Lainnya</th><th>Diterima</th></tr></thead><tbody>
         ${this.daftar().map((k, i) => `<tr data-cari="${this.esc((k.nama + ' ' + k.jabatan + ' ' + k.nik).toLowerCase())}"><td>${i + 1}</td>
             <td><b>${this.esc(k.nama)}</b><small>${this.esc(k.jabatan || '-')} · NIK ${this.esc(k.nik || '-')}</small></td><td>${this.esc(k.unitWilayah || '-')}</td>
@@ -125,7 +127,7 @@ const tukin = {
         .tkm th{position:sticky;top:0;background:var(--card-bg,#fff);text-align:left;font-size:.68rem;letter-spacing:.5px;text-transform:uppercase;color:var(--text-muted);padding:11px 10px;border-bottom:1px solid var(--border-color);white-space:nowrap}
         .tkm td{padding:9px 10px;border-bottom:1px solid var(--border-color)}
         .tkm tbody tr:hover{background:rgba(245,158,11,.07)}
-        .tkm input{width:112px;text-align:right}
+        .tkm input{width:140px;text-align:right}
         .tkt{font-weight:700;white-space:nowrap;text-align:right}`,
 
     jumlah() {
@@ -171,10 +173,11 @@ const tukin = {
             const { id, f } = e.target.dataset;
             if (!f) return;
             const k = this.data.find(x => x.id === id);
-            k[f] = f === 'absen' && e.target.value === '' ? null : Number(e.target.value) || 0;
+            k[f] = f === 'absen' && e.target.value === '' ? null : this.angka(e.target.value);
             root.querySelector(`[data-t="${id}"]`).textContent = 'Rp ' + this.rp(this.nilai(k));
             root.querySelector('.tksum').innerHTML = this.ringkasan();
         };
+        root.onfocusout = e => { if (e.target.dataset.f && e.target.value !== '') e.target.value = this.rp(this.angka(e.target.value)); };
         root.onclick = async e => {
             const b = e.target.closest('button[data-a]');
             if (!b) return;
